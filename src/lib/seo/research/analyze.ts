@@ -66,19 +66,42 @@ export async function readJsonWithRetry<T>(ask: () => Promise<string>, tries: nu
   throw new Error("The analysis didn't come back in a readable form. Please try again — no credits were charged.");
 }
 
+type ResultSchema = { type: "object"; properties: Record<string, unknown>; required?: string[] };
+
+/** The model sometimes hands the object over wrapped ({result:{…}}) or as JSON text in one field; take the object inside. */
+export function unwrapResult(input: Record<string, unknown>): Record<string, unknown> {
+  let out = input;
+  for (let depth = 0; depth < 2; depth++) {
+    const keys = Object.keys(out);
+    if (keys.length !== 1) break;
+    let v = out[keys[0]];
+    if (typeof v === "string" && v.trim().startsWith("{")) {
+      try { v = JSON.parse(v); } catch { break; }
+    }
+    if (!v || typeof v !== "object" || Array.isArray(v)) break;
+    out = v as Record<string, unknown>;
+  }
+  return out;
+}
+
+/** A list the model may have written as one comma- or line-separated text. */
+export function phraseList(v: unknown, max: number): string[] {
+  return strs(typeof v === "string" ? v.split(/[\n,;]+/) : v, max);
+}
+
 /**
  * Ask Claude for a result object by making it CALL A TOOL. Tool input arrives already parsed by the API,
  * so a stray quote or comma in a long answer can no longer break the analysis (the failure that happened
  * with free-text JSON). Throws a SyntaxError when no usable object came back.
  */
-async function askViaTool(system: string, user: string, maxTokens: number, trace: string[] = [], label = "call"): Promise<Record<string, unknown>> {
+async function askViaTool(system: string, user: string, maxTokens: number, trace: string[] = [], label = "call", schema?: ResultSchema): Promise<Record<string, unknown>> {
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
   const stream = client.messages.stream({
     model: MODEL(),
     max_tokens: maxTokens,
     system: system + " Deliver the result by calling the submit_result tool with the object described above. Never write the result as plain text.",
     messages: [{ role: "user", content: user }],
-    tools: [{ name: "submit_result", description: "Submit the finished result object exactly as described in the instructions.", input_schema: { type: "object", additionalProperties: true } }],
+    tools: [{ name: "submit_result", description: "Submit the finished result object exactly as described in the instructions.", input_schema: schema ?? { type: "object", additionalProperties: true } }],
     // "auto": forcing a specific tool is rejected by this model (HTTP 400); the instruction above makes it call the tool.
     tool_choice: { type: "auto" },
   });
@@ -86,7 +109,7 @@ async function askViaTool(system: string, user: string, maxTokens: number, trace
   if (msg.stop_reason === "max_tokens") trace.push(`${label}: hit the output limit (max_tokens=${maxTokens}, output_tokens=${msg.usage?.output_tokens}); the result may be cut short`);
   const block = msg.content.find((c): c is Anthropic.ToolUseBlock => c.type === "tool_use");
   if (block && block.input && typeof block.input === "object" && !Array.isArray(block.input) && Object.keys(block.input).length > 0) {
-    return block.input as Record<string, unknown>;
+    return unwrapResult(block.input as Record<string, unknown>);
   }
   const blocks = msg.content.map((c) => c.type).join(",") || "none";
   const said = msg.content.filter((c): c is Anthropic.TextBlock => c.type === "text").map((c) => c.text).join(" ").replace(/\s+/g, " ").slice(0, 400);
@@ -100,11 +123,11 @@ async function askViaTool(system: string, user: string, maxTokens: number, trace
  * calls, then plain-text JSON as a last resort. The big plan call stays at 2 attempts so the whole job
  * fits its 5-minute limit.
  */
-export async function askJson<T>(system: string, user: string, maxTokens: number, label = "call", trace: string[] = []): Promise<T> {
+export async function askJson<T>(system: string, user: string, maxTokens: number, label = "call", trace: string[] = [], schema?: ResultSchema): Promise<T> {
   const big = maxTokens > 4000;
   const strategies: (() => Promise<unknown>)[] = [
-    () => askViaTool(system, user, maxTokens, trace, label),
-    ...(big ? [] : [() => askViaTool(system, user, maxTokens, trace, label)]),
+    () => askViaTool(system, user, maxTokens, trace, label, schema),
+    ...(big ? [] : [() => askViaTool(system, user, maxTokens, trace, label, schema)]),
     () => readJsonWithRetry(async () => {
       const txt = await askClaude(system + " JSON RULES: output one valid minified JSON value and nothing else. Never put a double-quote character inside a text value (use a single quote), and never use line breaks inside values.", user, maxTokens);
       try { JSON.parse(txt.trim().replace(/^```json?/i, "").replace(/```$/, "").trim().replace(/^[^[{]*/, "")); } catch (err) {
@@ -129,6 +152,17 @@ export async function askJson<T>(system: string, user: string, maxTokens: number
   console.error("[seo-analysis] no usable answer from the model:", lastErr);
   throw Object.assign(new Error("The analysis didn't come back in a readable form. Please try again — no credits were charged."), { diag: trace });
 }
+
+const TEXT = { type: "string" };
+const LIST = { type: "array", items: TEXT };
+const PROFILE_SCHEMA: ResultSchema = {
+  type: "object",
+  properties: {
+    name: TEXT, summary: TEXT, niche: TEXT, businessType: TEXT, offerings: LIST, audience: TEXT, tone: TEXT,
+    country: TEXT, language: TEXT, isHealthRelated: { type: "boolean" }, rules: LIST, seedKeywords: LIST,
+  },
+  required: ["name", "summary", "niche", "offerings", "seedKeywords"],
+};
 
 const str = (v: unknown, d = ""): string => (typeof v === "string" ? v.trim() : d);
 const strs = (v: unknown, max: number): string[] => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()).map((x) => (x as string).trim()).slice(0, max) : []);
@@ -168,17 +202,18 @@ export async function analyzeWebsite(origin: string, onProgress: Progress = () =
 
   // 2) Brand profile.
   await onProgress("Learning your brand and customers…");
-  const p = await askJson<Record<string, unknown>>(
+  const profilePrompt =
     "You are a senior SEO strategist. From the website content, return ONLY minified JSON: " +
       "{name,summary(2 sentences, plain),niche(short phrase, max 100 chars, what the site is about),businessType(ecommerce|services|local|saas|publisher|other)," +
       "offerings:string[](max 8, the products or services),audience(who buys, 1 sentence),tone(2-4 words),country(ISO-2 code of the main market, or \"\" if global),language(ISO-639-1 code of the site language)," +
       "isHealthRelated:boolean,rules:string[](max 8 short plain statements of how this business really sells and what it does NOT offer, taken only from the site: minimum order quantities or values, payment methods, shipping and returns terms, whether samples are offered, custom work; empty array if the site says nothing),seedKeywords:string[](10 real search phrases real customers type: mix of buying-intent phrases like 'best X', 'X price', 'buy X', 'X near me', and informational ones)}. " +
-      "Base everything on the content; never invent products the site does not offer.",
-    siteText,
-    2000,
-    "profile",
-    trace
-  );
+      "Base everything on the content; never invent products the site does not offer.";
+  const readProfile = (extra: string) => askJson<Record<string, unknown>>(profilePrompt + extra, siteText, 2000, "profile", trace, PROFILE_SCHEMA);
+  let p = await readProfile("");
+  if (phraseList(p.seedKeywords, 12).length < 3) {
+    trace.push(`profile: first answer had too few seed keywords; answer=${JSON.stringify(p).slice(0, 600)}`);
+    p = await readProfile(" seedKeywords is required: a list of 10 separate search phrases.");
+  }
   const brand: Brand = {
     name: str(p.name, ownHost), summary: str(p.summary), niche: str(p.niche, str(p.summary)).slice(0, 120) || ownHost,
     businessType: str(p.businessType, "other"), offerings: strs(p.offerings, 8), audience: str(p.audience), tone: str(p.tone, "professional, helpful"),
@@ -186,8 +221,11 @@ export async function analyzeWebsite(origin: string, onProgress: Progress = () =
     rules: strs(p.rules, 8),
     isHealthRelated: p.isHealthRelated === true || isHealthTopic(str(p.niche), str(p.summary)),
   };
-  const seeds = strs(p.seedKeywords, 12);
-  if (seeds.length < 3) throw new Error("We couldn't work out what this website sells. Make sure the homepage describes your products or services.");
+  const seeds = phraseList(p.seedKeywords, 12);
+  if (seeds.length < 3) {
+    trace.push(`profile: still too few seed keywords; answer=${JSON.stringify(p).slice(0, 600)}; home title=${JSON.stringify(home.title)} chars=${home.markdown.length} starts=${JSON.stringify(cleanMarkdown(home.markdown).slice(0, 400))}`);
+    throw Object.assign(new Error("We couldn't work out what this website sells. Make sure the homepage describes your products or services."), { diag: trace });
+  }
 
   // 3) Who ranks for those keywords, right now.
   await onProgress("Finding your real competitors on Google…");
