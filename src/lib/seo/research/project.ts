@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { captureError } from "@/lib/logger";
 import { analyzeWebsite } from "./analyze";
+import { readConnectedWordPress } from "./wp-read";
 import { PolicyBlockedError } from "@/lib/seo/policy";
 import { SEO_ANALYSIS_CREDITS } from "@/lib/seo/autopost/limits";
 import { syncPostingWithAnalysis } from "@/lib/seo/autopost/from-analysis";
@@ -17,7 +18,7 @@ export async function runProjectAnalysis(admin: SupabaseClient, projectId: strin
   try {
     // What the previous analysis said, to tell the owner's own posting settings apart from copied ones.
     const { data: before } = await admin.from("seo_projects").select("brand").eq("id", projectId).maybeSingle();
-    const r = await analyzeWebsite(origin, progress);
+    const r = await analyzeWebsite(origin, progress, { ownSite: () => readConnectedWordPress(admin, userId, origin) });
     const now = new Date().toISOString();
     const { error } = await admin.from("seo_projects").update({
       status: "ready", progress: null, error: null, name: r.brand.name || new URL(origin).hostname,

@@ -178,7 +178,11 @@ export async function normalizeWebsite(input: string): Promise<string> {
   return `${u.protocol}//${u.hostname}`;
 }
 
-export async function analyzeWebsite(origin: string, onProgress: Progress = () => {}): Promise<AnalysisResult> {
+export async function analyzeWebsite(
+  origin: string,
+  onProgress: Progress = () => {},
+  opts: { ownSite?: () => Promise<{ title: string; text: string } | null> } = {},
+): Promise<AnalysisResult> {
   if (!hasFirecrawl()) throw new Error("Website analysis isn't set up on this server yet (missing FIRECRAWL_API_KEY).");
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("Website analysis isn't set up on this server yet (missing ANTHROPIC_API_KEY).");
   const ownHost = hostOf(origin);
@@ -186,19 +190,27 @@ export async function analyzeWebsite(origin: string, onProgress: Progress = () =
 
   // 1) Read the site.
   await onProgress("Reading your website…");
-  const home = await fcScrape(origin + "/", { full: true, strict: true });
-  if (!home) throw new Error("We couldn't read that website. Check the address, and that the site is public (not password-protected).");
-  // Never guess a business from its domain name: say the page was blocked instead (nothing is charged).
-  if (isBotCheckPage(home.title, home.markdown)) throw new Error("Your website showed us a 'checking your browser' page instead of its content. Turn off that check for a few minutes (or ask your host to), then try again. No credits were charged.");
-  const extraUrls = pickInternalPages(origin, home.links, 3);
-  const extras = (await Promise.all(extraUrls.map((u) => fcScrape(u)))).filter((x): x is NonNullable<typeof x> => !!x);
+  const page = await fcScrape(origin + "/", { full: true, strict: true });
+  const blocked = !!page && isBotCheckPage(page.title, page.markdown);
+  const home = blocked ? null : page;
+  // The owner's own WordPress connection, when there is one: products and pages straight from the site.
+  const own = (await opts.ownSite?.().catch(() => null)) ?? null;
+  // Never guess a business from its domain name: say what stopped us instead (nothing is charged).
+  if (!home && !own) {
+    throw new Error(blocked
+      ? "Your website showed us a 'checking your browser' page instead of its content. Connect its WordPress under Publishing so we can read it directly, or turn that check off for a few minutes, then try again. No credits were charged."
+      : "We couldn't read that website. Check the address, and that the site is public (not password-protected).");
+  }
+  const extraUrls = home ? pickInternalPages(origin, home.links, 3) : [];
+  const extras = (await Promise.all(extraUrls.map((u) => fcScrape(u)))).filter((x): x is NonNullable<typeof x> => !!x && !isBotCheckPage(x.title, x.markdown));
   const siteText = [
-    `HOME (${origin}) title: ${home.title}\nmeta: ${home.description}\n${cleanMarkdown(home.markdown).slice(0, 7000)}`,
+    ...(home ? [`HOME (${origin}) title: ${home.title}\nmeta: ${home.description}\n${cleanMarkdown(home.markdown).slice(0, 7000)}`] : []),
     ...extras.map((p) => `PAGE ${p.url} title: ${p.title}\n${cleanMarkdown(p.markdown).slice(0, 2300)}`),
+    ...(own ? [`FROM THE SITE'S OWN WORDPRESS (${origin})\n${own.text}`] : []),
   ].join("\n\n---\n\n");
 
   // 1b) Category check: we do not analyse or promote sites that sell illegal drugs (nothing is charged).
-  if (screenSiteContent(`${home.title} ${home.description} ${siteText}`).blocked) throw new PolicyBlockedError();
+  if (screenSiteContent(`${home?.title ?? own?.title ?? ""} ${home?.description ?? ""} ${siteText}`).blocked) throw new PolicyBlockedError();
 
   // 2) Brand profile.
   await onProgress("Learning your brand and customers…");
@@ -223,7 +235,7 @@ export async function analyzeWebsite(origin: string, onProgress: Progress = () =
   };
   const seeds = phraseList(p.seedKeywords, 12);
   if (seeds.length < 3) {
-    trace.push(`profile: still too few seed keywords; answer=${JSON.stringify(p).slice(0, 600)}; home title=${JSON.stringify(home.title)} chars=${home.markdown.length} starts=${JSON.stringify(cleanMarkdown(home.markdown).slice(0, 400))}`);
+    trace.push(`profile: still too few seed keywords; answer=${JSON.stringify(p).slice(0, 600)}; home page read=${!!home} bot check=${blocked} wordpress=${!!own}; text starts=${JSON.stringify(siteText.slice(0, 400))}`);
     throw Object.assign(new Error("We couldn't work out what this website sells. Make sure the homepage describes your products or services."), { diag: trace });
   }
 
@@ -251,7 +263,7 @@ export async function analyzeWebsite(origin: string, onProgress: Progress = () =
       domain: hostOf(t.url), rank: t.rank, keyword: t.keyword, title: page.title,
       words: wordCountOf(page.markdown), headings: extractHeadings(page.markdown, 2).slice(0, 14),
     })),
-    ownSiteHeadings: [...extractHeadings(home.markdown, 2), ...extras.flatMap((x) => extractHeadings(x.markdown, 2))].slice(0, 30),
+    ownSiteHeadings: [...extractHeadings(home?.markdown ?? "", 2), ...extras.flatMap((x) => extractHeadings(x.markdown, 2))].slice(0, 30),
   };
 
   // 5) Strategy + 30-day plan.

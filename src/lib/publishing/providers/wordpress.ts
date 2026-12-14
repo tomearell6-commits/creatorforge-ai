@@ -17,7 +17,7 @@ import { notifyIndexNow } from "@/lib/seo/indexnow";
 
 // Some managed hosts (LiteSpeed/WAF) block REST requests without a browser-like
 // User-Agent. Send one on every WordPress call for compatibility.
-const UA =
+export const WP_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
 export function normalizeSite(url: string): string {
@@ -61,7 +61,7 @@ export async function checkWordPressAuth(site: string, auth: string): Promise<Wp
   for (const p of paths) {
     let res: Response;
     try {
-      res = await fetchWithTimeout(`${site}${p}`, { headers: { Authorization: auth, "User-Agent": UA, Accept: "application/json" } }, 35_000); // slow shared hosting can take 20+ seconds
+      res = await fetchWithTimeout(`${site}${p}`, { headers: { Authorization: auth, "User-Agent": WP_USER_AGENT, Accept: "application/json" } }, 35_000); // slow shared hosting can take 20+ seconds
     } catch {
       return { ok: false, kind: "unreachable", message: "Could not reach the site. Check the address and that the website is online and public." };
     }
@@ -93,7 +93,7 @@ export async function verifyWordPress(input: { siteUrl: string; username: string
   if (!check.ok) return { ok: false, error: check.message };
   let siteName = site;
   try {
-    const root = await fetchWithTimeout(`${site}/wp-json`, { headers: { "User-Agent": UA } });
+    const root = await fetchWithTimeout(`${site}/wp-json`, { headers: { "User-Agent": WP_USER_AGENT } });
     if (root.ok) siteName = (await root.json())?.name || site;
   } catch { /* non-fatal */ }
   return { ok: true, siteName, userName: input.username };
@@ -103,7 +103,7 @@ export async function verifyWordPress(input: { siteUrl: string; username: string
 async function resolveTerm(site: string, auth: string, taxonomy: "categories" | "tags", name: string): Promise<number | null> {
   try {
     const found = await fetchWithTimeout(`${site}/wp-json/wp/v2/${taxonomy}?search=${encodeURIComponent(name)}`, {
-      headers: { Authorization: auth, "User-Agent": UA },
+      headers: { Authorization: auth, "User-Agent": WP_USER_AGENT },
     });
     if (found.ok) {
       const list = await found.json();
@@ -112,7 +112,7 @@ async function resolveTerm(site: string, auth: string, taxonomy: "categories" | 
     }
     const created = await fetchWithTimeout(`${site}/wp-json/wp/v2/${taxonomy}`, {
       method: "POST",
-      headers: { Authorization: auth, "Content-Type": "application/json", "User-Agent": UA },
+      headers: { Authorization: auth, "Content-Type": "application/json", "User-Agent": WP_USER_AGENT },
       body: JSON.stringify({ name }),
     });
     if (created.ok) return (await created.json()).id;
@@ -134,7 +134,7 @@ async function uploadFeaturedImage(site: string, auth: string, imageUrl: string)
         Authorization: auth,
         "Content-Type": contentType,
         "Content-Disposition": `attachment; filename="featured-${Date.now()}.${ext}"`,
-        "User-Agent": UA,
+        "User-Agent": WP_USER_AGENT,
       },
       body: bytes,
     }, 30_000);
@@ -199,7 +199,7 @@ export function wordpressProvider(): PublishProvider {
       try {
         const res = await fetchWithTimeout(`${site}/wp-json/wp/v2/posts`, {
           method: "POST",
-          headers: { Authorization: auth, "Content-Type": "application/json", "User-Agent": UA },
+          headers: { Authorization: auth, "Content-Type": "application/json", "User-Agent": WP_USER_AGENT },
           body: JSON.stringify(post),
         });
         if (!res.ok) {
