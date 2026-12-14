@@ -18,7 +18,7 @@ export async function POST() {
   }
 
   try {
-    const res = await fetchWithTimeout("https://api.firecrawl.dev/v1/team/credit-usage", {
+    const res = await fetchWithTimeout("https://api.firecrawl.dev/v2/team/credit-usage", {
       headers: { Authorization: `Bearer ${apiKey}` },
     }, 15_000);
     const bodyText = await res.text();
@@ -30,11 +30,11 @@ export async function POST() {
         hint: res.status === 401 || res.status === 403 ? "FIRECRAWL_API_KEY is invalid or revoked." : `Firecrawl returned ${res.status}.`,
       });
     }
-    const json = JSON.parse(bodyText) as { data?: { remaining_credits?: number; plan_credits?: number } };
+    const json = JSON.parse(bodyText) as { data?: { remainingCredits?: number; planCredits?: number } };
     return NextResponse.json({
       ok: true, authenticated: true,
-      remainingCredits: json.data?.remaining_credits ?? null,
-      planCredits: json.data?.plan_credits ?? null,
+      remainingCredits: json.data?.remainingCredits ?? null,
+      planCredits: json.data?.planCredits ?? null,
       message: "Firecrawl accepted the key.",
     });
   } catch (err) {

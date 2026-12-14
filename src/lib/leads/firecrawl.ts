@@ -68,12 +68,12 @@ export async function crawlSourceUrl(url: string): Promise<Scrape | null> {
     };
   }
   try {
-    const res = await fetchWithTimeout("https://api.firecrawl.dev/v1/scrape", {
+    const res = await fetchWithTimeout("https://api.firecrawl.dev/v2/scrape", {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}`, "Content-Type": "application/json" },
       // onlyMainContent:false so footers/contact bars (where emails & mailto links
       // live) are included. "links" gives us outbound business links on directories.
-      body: JSON.stringify({ url, formats: ["markdown", "html", "links"], onlyMainContent: false }),
+      body: JSON.stringify({ url, formats: ["markdown", "html", "links"], onlyMainContent: false, maxAge: 0 }),
     });
     if (!res.ok) return null;
     const j = (await res.json()) as { data?: { markdown?: string; html?: string; links?: string[]; metadata?: { title?: string; description?: string; sourceURL?: string } } };

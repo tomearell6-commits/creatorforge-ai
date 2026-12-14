@@ -152,7 +152,7 @@ export async function analyzeWebsite(origin: string, onProgress: Progress = () =
 
   // 1) Read the site.
   await onProgress("Reading your website…");
-  const home = await fcScrape(origin + "/", { full: true });
+  const home = await fcScrape(origin + "/", { full: true, strict: true });
   if (!home) throw new Error("We couldn't read that website. Check the address, and that the site is public (not password-protected).");
   const extraUrls = pickInternalPages(origin, home.links, 3);
   const extras = (await Promise.all(extraUrls.map((u) => fcScrape(u)))).filter((x): x is NonNullable<typeof x> => !!x);
