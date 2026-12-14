@@ -7,6 +7,7 @@ import { screenSite } from "@/lib/seo/policy-server";
 import { isPlatformAdmin, requireAdmin } from "@/lib/admin";
 import { POLICY_MESSAGE } from "@/lib/seo/policy";
 import { assignPublishHours } from "@/lib/seo/autopost/schedule";
+import { cleanNiche, nicheFrom, researchFrom, rulesFrom, topicsFrom, type AnalysisForPosting } from "@/lib/seo/autopost/from-analysis";
 import { CREDITS_PER_POST, estimateMonthlyCredits, parseMode, siteLimitForPlan } from "@/lib/seo/autopost/limits";
 
 /**
@@ -18,12 +19,6 @@ import { CREDITS_PER_POST, estimateMonthlyCredits, parseMode, siteLimitForPlan }
  * Users never set a date or time — hours are assigned automatically.
  */
 const COLUMNS = "id, project_id, mode, destination, writer_rules, wordpress_site_id, active, niche, posts_per_day, audience, language, min_words, publish_hours, posts_published, consecutive_failures, paused_reason, last_run_at, last_success_at, created_at, topic_queue";
-
-function cleanNiche(v: unknown): string | null {
-  if (typeof v !== "string") return null;
-  const n = v.replace(/\s+/g, " ").trim();
-  return n.length >= 3 && n.length <= 200 ? n : null;
-}
 
 export async function GET() {
   const supabase = await createClient();
@@ -87,16 +82,13 @@ export async function POST(request: Request) {
     const { data: pr } = await supabase.from("seo_projects").select("id, status, brand, competitors, keywords, gaps, plan, language").eq("id", body.projectId).maybeSingle();
     if (!pr) return apiError("That website analysis was not found.", 404);
     if (pr.status !== "ready") return apiError("The website analysis isn't finished yet.", 409);
-    const brand = (pr.brand ?? {}) as { niche?: string; summary?: string; rules?: string[] };
-    const plan = (Array.isArray(pr.plan) ? pr.plan : []) as { title?: string; keyword?: string; secondaryKeywords?: string[]; intent?: string; angle?: string }[];
     fromProject = {
       id: pr.id as string,
-      niche: brand.niche || brand.summary || "",
+      niche: nicheFrom(pr.brand),
       language: (pr.language as string) || "en",
-      rules: Array.isArray(brand.rules) ? brand.rules.filter((r) => typeof r === "string").join("\n").slice(0, 1500) : "",
-      // Same shape the auto-poster's topic queue uses, plus the planned angle.
-      topics: plan.filter((p) => p.keyword).map((p) => ({ keyword: p.keyword, title: p.title ?? p.keyword, secondaryKeywords: p.secondaryKeywords ?? [], intent: p.intent ?? "informational", angle: p.angle ?? "" })),
-      research: { brand: pr.brand, competitors: Array.isArray(pr.competitors) ? (pr.competitors as unknown[]).slice(0, 6) : [], keywords: Array.isArray(pr.keywords) ? (pr.keywords as unknown[]).slice(0, 20) : [], gaps: pr.gaps ?? [] },
+      rules: rulesFrom(pr.brand),
+      topics: topicsFrom(pr.plan),
+      research: researchFrom(pr as AnalysisForPosting),
     };
   }
 

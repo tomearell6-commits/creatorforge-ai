@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { isBotCheckPage } from "./evidence";
 import { fcScrape, fcSearch, ReaderUnavailableError } from "./firecrawl";
 
 const answer = (status: number, body: unknown) => {
@@ -31,5 +32,14 @@ describe("page reader (Firecrawl v2)", () => {
   it("treats a page that cannot be read as unreadable, not as a service failure", async () => {
     answer(500, { success: false, error: "could not load the page" });
     expect(await fcScrape("https://x.example/", { strict: true })).toBeNull();
+  });
+});
+
+describe("bot-check pages", () => {
+  it("recognises a short verification page, not a real page that mentions one", () => {
+    expect(isBotCheckPage("Just a moment...", "Checking your browser before accessing the site.")).toBe(true);
+    expect(isBotCheckPage("Verification", "Please verify you are a human")).toBe(true);
+    expect(isBotCheckPage("Grain supplier", "Bulk wheat and barley.")).toBe(false);
+    expect(isBotCheckPage("Captcha guide", "How a security check works. ".repeat(60))).toBe(false);
   });
 });

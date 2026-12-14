@@ -8,12 +8,15 @@ import { captureError } from "@/lib/logger";
 import { analyzeWebsite } from "./analyze";
 import { PolicyBlockedError } from "@/lib/seo/policy";
 import { SEO_ANALYSIS_CREDITS } from "@/lib/seo/autopost/limits";
+import { syncPostingWithAnalysis } from "@/lib/seo/autopost/from-analysis";
 
 export async function runProjectAnalysis(admin: SupabaseClient, projectId: string, userId: string, origin: string): Promise<void> {
   const progress = async (text: string) => {
     await admin.from("seo_projects").update({ progress: text, updated_at: new Date().toISOString() }).eq("id", projectId).then(() => {}, () => {});
   };
   try {
+    // What the previous analysis said, to tell the owner's own posting settings apart from copied ones.
+    const { data: before } = await admin.from("seo_projects").select("brand").eq("id", projectId).maybeSingle();
     const r = await analyzeWebsite(origin, progress);
     const now = new Date().toISOString();
     const { error } = await admin.from("seo_projects").update({
@@ -23,6 +26,10 @@ export async function runProjectAnalysis(admin: SupabaseClient, projectId: strin
     }).eq("id", projectId);
     if (error) throw new Error(error.message);
     await admin.rpc("wallet_adjust", { p_user: userId, p_amount: -SEO_ANALYSIS_CREDITS, p_type: "generation", p_reason: "seo_website_analysis" });
+    // A site that already posts daily from this website writes from the new analysis from now on.
+    // The analysis itself succeeded, so a problem here is logged and does not mark it failed.
+    await syncPostingWithAnalysis(admin, projectId, userId, before?.brand, { brand: r.brand, competitors: r.competitors, keywords: r.keywords, gaps: r.gaps, plan: r.plan, language: r.brand.language })
+      .catch((e) => captureError(e, { category: "jobs", feature: "seo-analysis-sync", projectId }));
   } catch (e) {
     if (!(e instanceof PolicyBlockedError)) captureError(e, { category: "jobs", feature: "seo-analysis", projectId });
     const message = e instanceof Error ? e.message : "The analysis failed.";

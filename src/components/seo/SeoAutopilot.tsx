@@ -260,7 +260,7 @@ function ProjectView({ project, ap, ix, meta, reload, setMsg, reanalyze }: {
       <Card className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>{b.name || bare(full.website_url)}</CardTitle>
-          <Button size="sm" variant="ghost" onClick={() => { if (confirm(`Re-analyze this website? It costs ${meta.analysisCredits} credits.`)) reanalyze(full.website_url); }}>Re-analyze</Button>
+          <Button size="sm" variant="ghost" onClick={() => { if (confirm(`Re-analyze this website? It costs ${meta.analysisCredits} credits. Daily posting will then write from the new results.`)) reanalyze(full.website_url); }}>Re-analyze</Button>
         </div>
         <p className="text-sm text-muted-foreground">{b.summary}</p>
         <div className="flex flex-wrap gap-2 pt-1">

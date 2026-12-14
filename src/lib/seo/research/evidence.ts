@@ -103,3 +103,13 @@ export function pickPagesToStudy(serp: SerpForKeyword[], ownHost: string, max = 
   }
   return [...best.values()].sort((a, b) => a.rank - b.rank).slice(0, max);
 }
+
+/**
+ * A host's "checking your browser" page instead of the website. Only a SHORT page counts, so a real
+ * page that merely mentions captchas or verification is never mistaken for one.
+ */
+export function isBotCheckPage(title: string, markdown: string): boolean {
+  const text = cleanMarkdown(markdown);
+  if (text.length > 700) return false;
+  return /checking (your|the) browser|verify(ing)? (that )?you('| a)re (a )?human|are you a robot|just a moment|browser verification|verification required|security check|enable javascript and cookies|please wait while we verify/i.test(`${title}\n${text}`);
+}
