@@ -20,6 +20,9 @@ import { generateSeoPackage, countWords, type SeoPackage } from "@/lib/seo/gener
 import { generateArticleImage } from "@/lib/seo/images";
 import { publishArticleToWordPress, CAPTCHA_MESSAGE } from "@/lib/seo/publish";
 import { enqueuePull } from "@/lib/wp-pull/queue";
+import { isFeedSite } from "@/lib/seo/feed/feed";
+import { publishToFeed, deliverSoon } from "@/lib/seo/feed/publish";
+import { feedLinkCandidates } from "@/lib/seo/feed/links";
 import { composeArticleHtml } from "@/lib/seo/compose";
 import { notify } from "@/lib/notifications/service";
 import { notifyIndexNow, blogPostUrl } from "@/lib/seo/indexnow";
@@ -287,10 +290,12 @@ export async function runAutopostForSite(admin: SupabaseClient, siteId: string, 
     if (!wp) throw new StageError("connection", "The WordPress site was disconnected.", { hard: true });
     // "Pull" sites (the host blocks our publisher) are not logged into at all: the plugin on the site collects the article itself.
     const pull = (wp.delivery as string | undefined) === "pull";
-    const appPassword: string = pull ? "" : (decryptSecret(wp.encrypted_application_password as string) ?? "");
-    if (!pull && !appPassword) throw new StageError("connection", "Could not read the saved WordPress login — please reconnect the site.", { hard: true });
+    // "Feed" sites render their articles from CreatorsForge: there is no WordPress and no login to check.
+    const feed = isFeedSite(wp);
+    const appPassword: string = pull || feed ? "" : (decryptSecret(wp.encrypted_application_password as string) ?? "");
+    if (!pull && !feed && !appPassword) throw new StageError("connection", "Could not read the saved WordPress login — please reconnect the site.", { hard: true });
     const base = normalizeSite(wp.site_url as string);
-    if (!pull) {
+    if (!pull && !feed) {
       const auth = `Basic ${Buffer.from(`${wp.username}:${appPassword.replace(/\s+/g, "")}`).toString("base64")}`;
       const check = await checkWordPressAuth(base, auth);
       if (!check.ok) {
@@ -348,7 +353,7 @@ export async function runAutopostForSite(admin: SupabaseClient, siteId: string, 
     try {
       // What the SEO analysis learned about this brand, and the real pages we can link to.
       const research = (s.research ?? {}) as { brand?: { name?: string; summary?: string; offerings?: string[]; audience?: string; tone?: string } };
-      links = await internalLinkCandidates(base);
+      links = feed ? await feedLinkCandidates(base) : await internalLinkCandidates(base);
       ({ pkg } = await generateSeoPackage(
         {
           mainKeyword: topic.keyword,
@@ -392,6 +397,11 @@ export async function runAutopostForSite(admin: SupabaseClient, siteId: string, 
       status: "publishing", source: "autopost", autopost_site_id: s.id,
     }).select("id").single();
     if (insErr || !art) throw new StageError("publish", `Could not save the article: ${insErr?.message ?? "unknown error"}`);
+
+    // Feed delivery: the article goes live from CreatorsForge itself; the website shows it from its feed.
+    if (feed) {
+      return await publishFeedArticle({ admin, s, articleId: art.id as string, pkg, img, rest, words, started });
+    }
 
     // Pull delivery: hand the finished article to the queue. Credits are taken when the plugin confirms the post exists.
     if (pull) {
@@ -452,6 +462,35 @@ export async function runAutopostForSite(admin: SupabaseClient, siteId: string, 
   } finally {
     await admin.from("seo_autopost_sites").update({ claimed_at: null }).eq("id", siteId);
   }
+}
+
+/** Feed delivery: save the picture, publish from CreatorsForge, then verify the live page and tell IndexNow. */
+async function publishFeedArticle(a: {
+  admin: SupabaseClient; s: SiteRow; articleId: string; pkg: SeoPackage; img: { data: Uint8Array; contentType: string }; rest: Topic[]; words: number; started: number;
+}): Promise<RunOutcome> {
+  const { admin, s, pkg, img, rest, words, started } = a;
+  let imageUrl: string;
+  try {
+    imageUrl = (await uploadMedia(admin, { userId: s.user_id, type: "image", bytes: img.data, contentType: img.contentType, ext: "jpg" })).url;
+  } catch (e) {
+    await admin.from("seo_articles").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", a.articleId);
+    throw new StageError("publish", `Could not save the article image: ${errMsg(e)}`);
+  }
+  await admin.from("seo_articles").update({ metadata: { featuredImageUrl: imageUrl, focusKeyword: pkg.focusKeyword, revision: 1 } }).eq("id", a.articleId);
+  const res = await publishToFeed(admin, { articleId: a.articleId, charge: CREDITS_PER_POST, reason: "seo_autopost" });
+  if (!res.ok) {
+    await admin.from("seo_articles").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", a.articleId);
+    throw new StageError("publish", res.error);
+  }
+  const nowIso = new Date().toISOString();
+  await admin.from("seo_autopost_sites").update({
+    topic_queue: rest, last_run_at: nowIso, last_success_at: nowIso, posts_published: (s.posts_published ?? 0) + 1,
+    consecutive_failures: 0, paused_reason: null, updated_at: nowIso,
+  }).eq("id", s.id);
+  await writeLog(admin, { user_id: s.user_id, site_id: s.id, article_id: a.articleId, status: "published", message: "Saved. Waiting for your website to show it.", title: pkg.seoTitle, post_url: res.url, words, credits_charged: CREDITS_PER_POST, duration_ms: Date.now() - started });
+  // Give the website a moment to pick it up, then verify the live page and notify IndexNow (the hourly sweep finishes anything left).
+  const out = await deliverSoon(admin, a.articleId, { startedAt: started }).catch((e) => { captureError(e, { category: "jobs", feature: "feed-delivery", articleId: a.articleId }); return null; });
+  return { status: "published", message: out?.message ?? "Published. Waiting for your website to show it.", title: pkg.seoTitle, postUrl: res.url, words, articleId: a.articleId };
 }
 
 /** Pull delivery: save the picture, queue the article for the site's plugin, and count the slot as used. */

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSiteDue, startOfUtcDay } from "@/lib/seo/autopost/schedule";
+import { sweepFeedDeliveries } from "@/lib/seo/feed/deliver";
 
 /**
  * SEO Auto-Poster scheduler (Vercel Cron, hourly). Secured by CRON_SECRET.
@@ -25,6 +26,9 @@ export async function GET(request: Request) {
 
   const admin = createAdminClient();
   const now = new Date();
+
+  // Feed websites: finish verifying live pages and notifying IndexNow for anything the last run could not complete.
+  await sweepFeedDeliveries(admin).catch(() => null);
 
   const { data: sites, error } = await admin
     .from("seo_autopost_sites")

@@ -9,6 +9,8 @@ import { publishArticleToWordPress, setWordPressPostStatus } from "@/lib/seo/pub
 import { notifyIndexNow } from "@/lib/seo/indexnow";
 import { PUBLISH_CREDITS, ARTICLE_IMAGE_CREDITS } from "./limits";
 import { enqueuePull } from "@/lib/wp-pull/queue";
+import { isFeedSite } from "@/lib/seo/feed/feed";
+import { publishToFeed, deliverSoon } from "@/lib/seo/feed/publish";
 
 export type ReviewResult =
   | { ok: true; message: string; url?: string }
@@ -37,6 +39,27 @@ export async function approveDraft(admin: SupabaseClient, articleId: string, use
 
   const { data: wp } = await admin.from("wordpress_sites").select("*").eq("id", d.wordpress_site_id).maybeSingle();
   if (!wp) return { ok: false, error: "The WordPress site is no longer connected.", status: 409 };
+  // Feed delivery: publish from CreatorsForge itself; the website shows it from its feed, then it is verified and announced.
+  if (isFeedSite(wp)) {
+    const { data: claimedFeed } = await admin.from("seo_articles").update({ status: "publishing", updated_at: new Date().toISOString() })
+      .eq("id", articleId).eq("status", "pending_review").select("id").maybeSingle();
+    if (!claimedFeed) return { ok: false, error: "This article is already being published.", status: 409 };
+    const res = await publishToFeed(admin, { articleId, charge: PUBLISH_CREDITS, reason: "seo_autopost_publish" });
+    if (!res.ok) {
+      await admin.from("seo_articles").update({ status: "pending_review", updated_at: new Date().toISOString() }).eq("id", articleId);
+      return { ok: false, error: res.error, status: 502 };
+    }
+    const nowFeed = new Date().toISOString();
+    if (d.metadata?.logId) {
+      await admin.from("seo_autopost_log").update({ status: "published", post_url: res.url, message: "Saved. Waiting for your website to show it.", credits_charged: PUBLISH_CREDITS + ARTICLE_IMAGE_CREDITS }).eq("id", d.metadata.logId);
+    }
+    if (d.autopost_site_id) {
+      const { data: site } = await admin.from("seo_autopost_sites").select("posts_published").eq("id", d.autopost_site_id).maybeSingle();
+      await admin.from("seo_autopost_sites").update({ posts_published: ((site?.posts_published as number) ?? 0) + 1, last_success_at: nowFeed }).eq("id", d.autopost_site_id);
+    }
+    const out = await deliverSoon(admin, articleId, { startedAt: Date.now(), budgetMs: 100_000 }).catch(() => null);
+    return { ok: true, message: out?.message ?? "Published. Your website shows it within a minute; search engines are told once it is live.", url: res.url };
+  }
   // Pull delivery: queue it for the plugin on the site; the publishing fee is taken when the post exists there.
   if ((wp.delivery as string | undefined) === "pull") {
     const { data: claimedPull } = await admin.from("seo_articles").update({ status: "publishing", updated_at: new Date().toISOString() })
@@ -110,10 +133,16 @@ export async function unpublishArticle(admin: SupabaseClient, articleId: string,
   const { data: a } = await admin.from("seo_articles").select("id, status, wordpress_site_id, wordpress_post_id")
     .eq("id", articleId).eq("user_id", userId).eq("source", "autopost").maybeSingle();
   if (!a) return { ok: false, error: "Article not found.", status: 404 };
-  if (a.status !== "published" || !a.wordpress_post_id) return { ok: false, error: "This article is not live.", status: 409 };
-
   const { data: wp } = await admin.from("wordpress_sites").select("*").eq("id", a.wordpress_site_id).maybeSingle();
   if (!wp) return { ok: false, error: "The WordPress site is no longer connected.", status: 409 };
+  // Feed delivery: taking it out of the feed removes it from the website and its sitemap within a minute.
+  if (isFeedSite(wp)) {
+    if (a.status !== "published") return { ok: false, error: "This article is not live.", status: 409 };
+    await admin.from("seo_articles").update({ status: "unpublished", updated_at: new Date().toISOString() }).eq("id", articleId);
+    await admin.from("seo_autopost_log").update({ status: "unpublished", message: "You unpublished this article. It leaves your website and its sitemap within a minute." }).eq("article_id", articleId).eq("status", "published");
+    return { ok: true, message: "Unpublished. It leaves your website and its sitemap within a minute; search engines may keep it for a short while." };
+  }
+  if (a.status !== "published" || !a.wordpress_post_id) return { ok: false, error: "This article is not live.", status: 409 };
   const appPassword = decryptSecret(wp.encrypted_application_password as string);
   if (!appPassword) return { ok: false, error: "Could not read the saved WordPress login — please reconnect the site.", status: 409 };
 
