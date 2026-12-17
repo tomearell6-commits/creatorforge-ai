@@ -1,3 +1,5 @@
+import { POLICY_MESSAGE, screenTopic } from "@/lib/seo/policy";
+import { screenSite } from "@/lib/seo/policy-server";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { decryptSecret } from "@/lib/security/secrets";
@@ -35,6 +37,11 @@ export async function POST(request: Request) {
   // RLS already scopes to the owner; select includes the encrypted password.
   const { data: site } = await supabase.from("wordpress_sites").select("*").eq("id", siteId).single();
   if (!site) return NextResponse.json({ error: "WordPress site not found." }, { status: 404 });
+
+  // Category check: no articles about obtaining illegal drugs, and no publishing to websites that sell them.
+  if (screenTopic(`${article.seo_title ?? ""}. ${article.main_keyword ?? ""}`) || (await screenSite(site.site_url as string)).blocked) {
+    return NextResponse.json({ error: POLICY_MESSAGE }, { status: 403 });
+  }
 
   if ((await getCreditBalance()) < SEO_CREDIT_COSTS.publish) {
     return NextResponse.json({ error: "Not enough credits to publish.", code: "insufficient_credits" }, { status: 402 });

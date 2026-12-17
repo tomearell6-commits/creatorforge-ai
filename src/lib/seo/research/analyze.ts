@@ -107,6 +107,8 @@ async function askViaTool(system: string, user: string, maxTokens: number, trace
   });
   const msg = await stream.finalMessage();
   if (msg.stop_reason === "max_tokens") trace.push(`${label}: hit the output limit (max_tokens=${maxTokens}, output_tokens=${msg.usage?.output_tokens}); the result may be cut short`);
+  // The model declined to work on this website: say so plainly instead of "unreadable answer".
+  if (msg.stop_reason === "refusal") throw new PolicyBlockedError();
   const block = msg.content.find((c): c is Anthropic.ToolUseBlock => c.type === "tool_use");
   if (block && block.input && typeof block.input === "object" && !Array.isArray(block.input) && Object.keys(block.input).length > 0) {
     return unwrapResult(block.input as Record<string, unknown>);

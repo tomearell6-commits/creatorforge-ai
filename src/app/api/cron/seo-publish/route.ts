@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { POLICY_MESSAGE, screenTopic } from "@/lib/seo/policy";
+import { screenSite } from "@/lib/seo/policy-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSecret } from "@/lib/security/secrets";
 import { publishArticleToWordPress } from "@/lib/seo/publish";
@@ -38,6 +40,14 @@ export async function GET(request: Request) {
     try {
       const { data: site } = await admin.from("wordpress_sites").select("*").eq("id", article.wordpress_site_id).single();
       if (!site) { results.push({ id: article.id, ok: false, note: "no site" }); continue; }
+
+      // Category check: no articles about obtaining illegal drugs, and no publishing to websites that sell them.
+      if (screenTopic(`${article.seo_title ?? ""}. ${article.main_keyword ?? ""}`) || (await screenSite(site.site_url as string)).blocked) {
+        await admin.from("seo_articles").update({ status: "failed" }).eq("id", article.id);
+        await admin.from("wordpress_publish_history").insert({ user_id: article.user_id, article_id: article.id, wordpress_site_id: site.id, status: "failed", error: POLICY_MESSAGE });
+        results.push({ id: article.id, ok: false, note: "not allowed by content policy" });
+        continue;
+      }
 
       const appPassword = decryptSecret(site.encrypted_application_password);
       if (!appPassword) { results.push({ id: article.id, ok: false, note: "bad creds" }); continue; }

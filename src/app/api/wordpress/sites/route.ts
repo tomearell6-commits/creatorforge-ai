@@ -1,3 +1,5 @@
+import { POLICY_MESSAGE } from "@/lib/seo/policy";
+import { screenSite } from "@/lib/seo/policy-server";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { verifyWordPress, normalizeSite } from "@/lib/publishing/providers/wordpress";
@@ -47,6 +49,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `The Free Trial allows ${FREE_LIMITS.wordpressSites} connected WordPress site. Upgrade to connect more.`, code: "upgrade_required" }, { status: 403 });
     }
   }
+
+  // Category check: we do not publish to websites that sell illegal drugs.
+  if ((await screenSite(normalizeSite(siteUrl))).blocked) return NextResponse.json({ error: POLICY_MESSAGE }, { status: 403 });
 
   const verified = await verifyWordPress({ siteUrl, username, appPassword });
   if (!verified.ok) return NextResponse.json({ error: verified.error }, { status: 400 });

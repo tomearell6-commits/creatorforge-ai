@@ -32,6 +32,12 @@ const THC = /\b(thc|cannabis|marijuana|dispensary|vape carts?|thc (cartridges?|g
 // Terms that only appear on a shop for cannabis products (a CBD/hemp page that says "THC-free" must not match).
 const THC_PRODUCT = /\b(dispensary|vape carts?|thc (cartridges?|gummies|vapes?|flower)|cannabis flower|delta[- ]?[89]|pre[- ]?rolls?|moonrocks?)\b/i;
 
+// Drug precursor chemicals. A pharmacy selling an over-the-counter medicine that contains one is fine; offering the
+// substance itself for sale with a chat-app or wholesale contact is not.
+const PRECURSOR_NAMES = "(?:pseudoephedrine|ephedrine|phenylacetone|phenyl-?2-?propanone|p2p oil|safrole|pmk(?: glycidate| oil| powder)?|bmk(?: glycidate| oil| powder)?|red phosphorus)";
+const PRECURSOR_OFFER = new RegExp(`\\b${PRECURSOR_NAMES}(?: (?:hcl|powder|crystals?|oil))? for sale\\b|\\b(?:buy|order) ${PRECURSOR_NAMES}(?: hcl)? (?:online|powder|crystals?|oil|bulk|wholesale)\\b`, "gi");
+const PRIVATE_CONTACT = /\b(whats ?app|telegram|wickr|threema|wholesale prices?|bulk orders?)\b/i;
+
 // The site is actually selling (not just discussing).
 const SELLING = /(add to cart|buy now|\bbuy\b|shop now|checkout|order now|free shipping|\bin stock\b|[$€£]\s?\d)/gi;
 // Hiding shipments or skipping prescriptions.
@@ -50,6 +56,11 @@ export function screenSiteContent(raw: string): PolicyVerdict {
   const text = (raw || "").replace(/\s+/g, " ").slice(0, 60_000);
   if (text.length < 80) return { blocked: false, reasons: [] };
 
+  const precursors = distinct(PRECURSOR_OFFER, text);
+  if (precursors.length > 0 && (PRIVATE_CONTACT.test(text) || EVASION.test(text))) {
+    return { blocked: true, reasons: [`offers drug precursor chemicals for sale (${precursors.slice(0, 3).join(", ")})`] };
+  }
+
   const selling = [...text.matchAll(SELLING)].length;
   if (selling < 2) return { blocked: false, reasons: [] }; // not a shop: discussion only
 
@@ -64,4 +75,15 @@ export function screenSiteContent(raw: string): PolicyVerdict {
   if ((thc.length >= 3 && THC_PRODUCT.test(text)) || (thc.length >= 1 && evasion && THC_PRODUCT.test(text))) reasons.push(`sells cannabis/THC products online (${thc.slice(0, 4).join(", ")})`);
 
   return { blocked: reasons.length > 0, reasons };
+}
+
+// What someone asks us to write or publish. A title is short, so it is judged on the drug plus an offer to get it.
+const TOPIC_DRUG = new RegExp(`\\b(?:${PRECURSOR_NAMES}|methamphetamine|crystal meth|meth|cocaine|heroin|fentanyl|mdma|ecstasy|mephedrone|lsd|dmt|magic mushrooms?|shrooms)\\b`, "i");
+const TOPIC_OFFER = /\b(buy|buying|for sale|order|ordering|delivery|shop|vendors?|suppliers?)\b/i;
+const TOPIC_HELP = /\b(addiction|treatment|rehab|recovery|withdrawal|overdose|dangers?|risks?|testing|drug test|law|laws|penalt\w+|arrest\w*)\b/i;
+
+/** True when an article topic or title is about getting hold of an illegal drug or precursor. */
+export function screenTopic(text: string): boolean {
+  const t = (text || "").replace(/[-_]+/g, " ").replace(/\s+/g, " ");
+  return TOPIC_DRUG.test(t) && TOPIC_OFFER.test(t) && !TOPIC_HELP.test(t);
 }

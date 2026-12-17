@@ -6,6 +6,7 @@ import { SEO_CREDIT_COSTS } from "@/lib/constants";
 import { limitRequestAsync } from "@/lib/security/ratelimit";
 import { logEvent } from "@/lib/analytics";
 import { apiError, readJsonBody } from "@/lib/api/respond";
+import { POLICY_MESSAGE, screenTopic } from "@/lib/seo/policy";
 
 // A 1,500+ word article takes longer than a default serverless limit.
 export const maxDuration = 300;
@@ -26,6 +27,10 @@ export async function POST(request: Request) {
   const body = await readJsonBody<Partial<SeoArticleInput>>(request);
   if (!body) return apiError("Invalid JSON body", 400);
   if (typeof body.mainKeyword !== "string" || !body.mainKeyword.trim()) return NextResponse.json({ error: "Main keyword is required." }, { status: 400 });
+
+  if (screenTopic([body.mainKeyword, ...(Array.isArray(body.secondaryKeywords) ? body.secondaryKeywords : [body.secondaryKeywords]), body.niche, body.productName].filter(Boolean).join(". "))) {
+    return apiError(POLICY_MESSAGE, 403);
+  }
 
   const billable = willUseRealSeoAI();
   if (billable && (await getCreditBalance()) < SEO_CREDIT_COSTS.article) {

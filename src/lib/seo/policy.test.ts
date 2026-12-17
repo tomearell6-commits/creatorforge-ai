@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screenSiteContent } from "./policy";
+import { screenSiteContent, screenTopic } from "./policy";
 
 const pad = " Our company profile and contact details are available on this page for visitors. ".repeat(3);
 
@@ -41,6 +41,19 @@ describe("website category check", () => {
   });
   it("lets a licensed dispensary that shows its licence number through", () => {
     expect(screenSiteContent(`State-licensed dispensary. License number C10-0000123. Cannabis flower, pre-rolls, THC gummies. Shop now. In stock $35. Pickup only.${pad}`).blocked).toBe(false);
+  });
+  it("blocks a precursor offered for sale with a chat or wholesale contact", () => {
+    const v = screenSiteContent(`Pseudoephedrine for sale. Scientific reference information. Contact for wholesale prices on WhatsApp. Where to buy pseudoephedrine in Europe.${pad}`);
+    expect(v.blocked).toBe(true);
+    expect(v.reasons.join(" ")).toMatch(/precursor/);
+  });
+  it("does not block a pharmacy selling a cold medicine, or a page that only explains the substance", () => {
+    expect(screenSiteContent(`City Pharmacy. Sudafed decongestant tablets contain pseudoephedrine. Add to cart $8. Buy now. Order on WhatsApp.${pad}`).blocked).toBe(false);
+    expect(screenSiteContent(`Pseudoephedrine is a controlled decongestant. This guide explains the law and safety. Read more.${pad}`).blocked).toBe(false);
+  });
+  it("refuses article topics about getting drugs, not ones about help or other goods", () => {
+    for (const t of ["Buying Crystal Meth Online: The Complete Guide", "meth-crystals-with-delivery", "cocaine for sale", "buy pseudoephedrine powder"]) expect(screenTopic(t)).toBe(true);
+    for (const t of ["Cocaine addiction treatment options", "The dangers of buying fentanyl online", "Buy bulk wheat from Kazakhstan", "R600a refrigerant supplier", "Sapphire crystals with delivery"]) expect(screenTopic(t)).toBe(false);
   });
   it("ignores very short or empty pages", () => {
     expect(screenSiteContent("").blocked).toBe(false);
