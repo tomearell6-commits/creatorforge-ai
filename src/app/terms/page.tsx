@@ -51,8 +51,16 @@ export default function TermsPage() {
         <li>generate deceptive content intended to mislead (including impersonation or fraudulent marketing), or spam;</li>
         <li>infringe intellectual-property rights or copy third-party designs, brands, or works;</li>
         <li>probe, overload, or disrupt the service, circumvent rate limits or credit metering, or resell access without our written consent;</li>
-        <li>send unsolicited bulk email through connected integrations in violation of anti-spam laws (e.g. CAN-SPAM, GDPR/PECR).</li>
+        <li>send unsolicited bulk email through connected integrations in violation of anti-spam laws (e.g. CAN-SPAM, GDPR/PECR);</li>
+        <li>advertise, sell or help obtain illegal drugs, drug ingredients (precursors), prescription-only medicines without a prescription, cannabis or THC products sold without a licence, or other illegal goods;</li>
+        <li>promote firearms or ammunition sales, unless we have checked and accepted your dealer licence.</li>
       </ul>
+      <p>
+        We refuse content and websites that break these rules. For restricted goods we send up to two warnings, after
+        which a further violation can close your account. Serious violations, such as selling illegal drugs or weapons,
+        can close an account without a warning. You may keep using your account for websites that sell legal products
+        unless it has been closed. To appeal, or to send a licence for review, email hello@creatorsforge.io.
+      </p>
 
       <h2>6. Websites you publish (hosting)</h2>
       <p>

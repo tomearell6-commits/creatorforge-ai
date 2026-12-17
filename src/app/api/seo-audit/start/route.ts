@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { refuseSite } from "@/lib/policy/enforce";
 import { createClient } from "@/lib/supabase/server";
 import { getCreditBalance, deductCredits } from "@/lib/credits";
 import { limitRequestAsync } from "@/lib/security/ratelimit";
@@ -7,8 +8,6 @@ import { validateAuditUrl } from "@/lib/seo-audit/ssrf";
 import { runAudit } from "@/lib/seo-audit/engine";
 import { crawlLooksBlocked } from "@/lib/seo-audit/site";
 import { captureError } from "@/lib/logger";
-import { screenSite } from "@/lib/seo/policy-server";
-import { POLICY_MESSAGE } from "@/lib/seo/policy";
 
 /**
  * POST /api/seo-audit/start { url, auditType }
@@ -31,8 +30,8 @@ export async function POST(request: Request) {
   if (!check.ok) return NextResponse.json({ error: check.error }, { status: 400 });
 
   // We do not audit or fix websites that sell illegal drugs (nothing is charged).
-  const policy = await screenSite(check.url.origin);
-  if (policy.blocked) return NextResponse.json({ error: POLICY_MESSAGE }, { status: 403 });
+  const refusal = await refuseSite(user.id, check.url.origin, "site audit");
+  if (refusal) return NextResponse.json({ error: refusal }, { status: 403 });
 
   const type = seoAuditType(body.auditType);
   const cost = type.credits;

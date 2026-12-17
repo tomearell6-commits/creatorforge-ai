@@ -11,7 +11,8 @@
  * pages that rank, but NOT search volumes or difficulty scores (those need a paid keyword
  * data source). Nothing here guarantees a ranking.
  */
-import { screenSiteContent, PolicyBlockedError } from "@/lib/seo/policy";
+import { screenSiteContent, PolicyBlockedError, policyMessage } from "@/lib/seo/policy";
+import { isVerifiedDealer } from "@/lib/seo/verified-dealers";
 import Anthropic from "@anthropic-ai/sdk";
 import { validateAuditUrl } from "@/lib/seo-audit/ssrf";
 import { fcScrape, fcSearch, hasFirecrawl } from "./firecrawl";
@@ -212,7 +213,8 @@ export async function analyzeWebsite(
   ].join("\n\n---\n\n");
 
   // 1b) Category check: we do not analyse or promote sites that sell illegal drugs (nothing is charged).
-  if (screenSiteContent(`${home?.title ?? own?.title ?? ""} ${home?.description ?? ""} ${siteText}`).blocked) throw new PolicyBlockedError();
+  const verdict = screenSiteContent(`${home?.title ?? own?.title ?? ""} ${home?.description ?? ""} ${siteText}`, { licensedDealer: isVerifiedDealer(origin) });
+  if (verdict.blocked) throw new PolicyBlockedError(policyMessage(verdict), verdict);
 
   // 2) Brand profile.
   await onProgress("Learning your brand and customers…");

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { refuseTopic } from "@/lib/policy/enforce";
 import { createClient } from "@/lib/supabase/server";
 import { generateSeoPackage, willUseRealSeoAI, type SeoArticleInput } from "@/lib/seo/generate";
 import { getCreditBalance, deductCredits } from "@/lib/credits";
@@ -28,7 +29,9 @@ export async function POST(request: Request) {
   if (!body) return apiError("Invalid JSON body", 400);
   if (typeof body.mainKeyword !== "string" || !body.mainKeyword.trim()) return NextResponse.json({ error: "Main keyword is required." }, { status: 400 });
 
-  if (screenTopic([body.mainKeyword, ...(Array.isArray(body.secondaryKeywords) ? body.secondaryKeywords : [body.secondaryKeywords]), body.niche, body.productName].filter(Boolean).join(". "))) {
+  const topic = [body.mainKeyword, ...(Array.isArray(body.secondaryKeywords) ? body.secondaryKeywords : [body.secondaryKeywords]), body.niche, body.productName].filter(Boolean).join(". ");
+  if (screenTopic(topic)) {
+    await refuseTopic(user.id, topic, "article writing");
     return apiError(POLICY_MESSAGE, 403);
   }
 

@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
+import { refuseSite } from "@/lib/policy/enforce";
 import { createClient } from "@/lib/supabase/server";
 import { getUserPlan } from "@/lib/plan";
 import { getCreditBalance } from "@/lib/credits";
 import { apiError, readJsonBody } from "@/lib/api/respond";
-import { screenSite } from "@/lib/seo/policy-server";
 import { isPlatformAdmin, requireAdmin } from "@/lib/admin";
-import { POLICY_MESSAGE } from "@/lib/seo/policy";
 import { assignPublishHours } from "@/lib/seo/autopost/schedule";
 import { cleanNiche, nicheFrom, researchFrom, rulesFrom, topicsFrom, type AnalysisForPosting } from "@/lib/seo/autopost/from-analysis";
 import { CREDITS_PER_POST, estimateMonthlyCredits, parseMode, siteLimitForPlan } from "@/lib/seo/autopost/limits";
@@ -113,8 +112,8 @@ export async function POST(request: Request) {
 
   // Category check: we do not auto-post for sites that sell illegal drugs.
   if (wp) {
-    const policy = await screenSite(wp.site_url as string);
-    if (policy.blocked) return apiError(POLICY_MESSAGE, 403);
+    const refusal = await refuseSite(user.id, wp.site_url as string, "switching on auto-posting");
+    if (refusal) return apiError(refusal, 403);
   }
 
   const { count } = await supabase.from("seo_autopost_sites").select("id", { count: "exact", head: true });

@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { logAudit } from "@/lib/audit";
+import { sendEmail } from "@/lib/email/send";
+import { banMail } from "@/lib/policy/emails";
 
 /**
  * User management (Phase 7 — Module 2).
  * GET ?q= -> list/search users (profiles).
- * PATCH { userId, action } -> suspend | activate | reset_credits | set_role | set_credits.
+ * PATCH { userId, action } -> suspend | ban | notice | activate | reset_credits | set_role | set_credits.
+ *   suspend blocks sign-in; ban does the same and emails the reason (value); notice emails the reason again.
  * DELETE { userId } -> delete the auth user (cascades profile + owned rows).
  */
 export async function GET(request: Request) {
@@ -34,9 +37,35 @@ export async function PATCH(request: Request) {
   const { userId, action, value } = await request.json();
   if (!userId || !action) return NextResponse.json({ error: "userId and action required" }, { status: 400 });
 
+  const reason = typeof value === "string" ? value.trim().slice(0, 600) : "";
+  if ((action === "ban" || action === "notice") && !reason) return NextResponse.json({ error: "Write the reason first; it is emailed to the user." }, { status: 400 });
+  if ((action === "ban" || action === "suspend") && userId === user.id) return NextResponse.json({ error: "You cannot block your own account." }, { status: 400 });
+
+  // Blocking has to happen at sign-in: the profile status on its own stops nothing.
+  if (action === "ban" || action === "suspend" || action === "activate") {
+    const { error: authError } = await admin.auth.admin.updateUserById(userId, { ban_duration: action === "activate" ? "none" : "876000h" });
+    if (authError) return NextResponse.json({ error: authError.message }, { status: 500 });
+    if (action !== "activate") {
+      await admin.from("seo_autopost_sites").update({ active: false, paused_reason: "Paused: this account is blocked.", updated_at: new Date().toISOString() }).eq("user_id", userId);
+    }
+  }
+
+  let emailSent: boolean | undefined;
+  if (action === "ban" || action === "notice") {
+    const { data: target } = await admin.auth.admin.getUserById(userId);
+    const to = target.user?.email;
+    const m = banMail(reason);
+    emailSent = to ? (await sendEmail({ to, subject: m.subject, html: m.html, text: m.text })).sent : false;
+  }
+  if (action === "notice") {
+    await logAudit(admin, { userId: user.id, actorEmail: user.email, action: "user.notice_emailed", targetType: "user", targetId: userId, metadata: { reason, emailSent } });
+    return NextResponse.json({ emailSent });
+  }
+
   const update: Record<string, unknown> = {};
   let auditAction = "user.updated";
   if (action === "suspend") { update.status = "suspended"; auditAction = "user.suspended"; }
+  else if (action === "ban") { update.status = "suspended"; auditAction = "user.banned"; }
   else if (action === "activate") { update.status = "active"; auditAction = "user.activated"; }
   else if (action === "reset_credits") { update.credits = 0; auditAction = "credits.changed"; }
   else if (action === "set_credits") { update.credits = Math.max(0, Number(value) || 0); auditAction = "credits.changed"; }
@@ -48,9 +77,9 @@ export async function PATCH(request: Request) {
 
   await logAudit(admin, {
     userId: user.id, actorEmail: user.email, action: auditAction,
-    targetType: "user", targetId: userId, metadata: { action, value },
+    targetType: "user", targetId: userId, metadata: { action, value, emailSent },
   });
-  return NextResponse.json({ user: data });
+  return NextResponse.json({ user: data, emailSent });
 }
 
 export async function DELETE(request: Request) {

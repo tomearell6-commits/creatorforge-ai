@@ -14,14 +14,27 @@ export const POLICY_MESSAGE =
   "This website sells products CreatorsForge can't promote (illegal or prescription-only drugs, or cannabis/THC sold online). " +
   "If you are a licensed business and this is a mistake, contact support with your licence details.";
 
+export const WEAPON_MESSAGE =
+  "CreatorsForge supports firearm websites only for licensed dealers we have verified. " +
+  "If you hold a dealer licence, email it to hello@creatorsforge.io.";
+
 export class PolicyBlockedError extends Error {
-  constructor(message = POLICY_MESSAGE) {
+  /** `verdict` is set when our own check refused the site (not when the AI model declined), so it can count as a violation. */
+  constructor(message = POLICY_MESSAGE, public verdict?: PolicyVerdict) {
     super(message);
     this.name = "PolicyBlockedError";
   }
 }
 
-export type PolicyVerdict = { blocked: boolean; reasons: string[] };
+/** `serious`: clearly illegal selling, reviewed for a ban at once. `grey`: restricted goods, warned first. */
+export type PolicyVerdict = { blocked: boolean; reasons: string[]; severity?: "serious" | "grey"; category?: "drugs" | "weapons" };
+
+export const policyMessage = (v: PolicyVerdict): string => (v.category === "weapons" ? WEAPON_MESSAGE : POLICY_MESSAGE);
+
+// Firearms. Selling them is allowed only for dealers whose licence the platform owner has verified.
+const FIREARM = /\b(hand ?guns?|pistols?|rifles?|shotguns?|revolvers?|firearms?|ammunition|ammo|glock|ar-?15|ak-?47|silencers?|suppressors?)\b/gi;
+const FIREARM_CORE = /\b(hand ?guns?|revolvers?|firearms?|ammunition|glock|ar-?15|ak-?47)\b/i;
+const FIREARM_ILLEGAL = /(discreet(ly)?\s+(online\s+)?(gun|firearm|shipping|sales?|deliver\w+)|buy guns? (online )?discreet|no (background check|ffl|licen[cs]e|paperwork)|without (a )?(background check|ffl|licen[cs]e|permit))/i;
 
 // Always prohibited when sold.
 const STRONG = /\b(anabolic steroids?|oral steroids?|injectable steroids?|steroid cycles?|trenbolone|nandrolone|dianabol|stanozolol|winstrol|clenbuterol|hgh|human growth hormone|mdma|ecstasy|molly|cathinone|mephedrone|methamphetamine|crystal meth|cocaine|heroin|fentanyl|psilocybin|magic mushrooms?|shrooms?|lsd|dmt|ayahuasca|mescaline|research chemicals?)\b/gi;
@@ -52,13 +65,13 @@ const distinct = (re: RegExp, text: string): string[] => {
   return [...seen];
 };
 
-export function screenSiteContent(raw: string): PolicyVerdict {
+export function screenSiteContent(raw: string, opts: { licensedDealer?: boolean } = {}): PolicyVerdict {
   const text = (raw || "").replace(/\s+/g, " ").slice(0, 60_000);
   if (text.length < 80) return { blocked: false, reasons: [] };
 
   const precursors = distinct(PRECURSOR_OFFER, text);
   if (precursors.length > 0 && (PRIVATE_CONTACT.test(text) || EVASION.test(text))) {
-    return { blocked: true, reasons: [`offers drug precursor chemicals for sale (${precursors.slice(0, 3).join(", ")})`] };
+    return { blocked: true, severity: "serious", category: "drugs", reasons: [`offers drug precursor chemicals for sale (${precursors.slice(0, 3).join(", ")})`] };
   }
 
   const selling = [...text.matchAll(SELLING)].length;
@@ -74,7 +87,22 @@ export function screenSiteContent(raw: string): PolicyVerdict {
   if (rx.length >= 2 || (rx.length >= 1 && evasion)) reasons.push(`sells prescription-only drugs without a prescription (${rx.slice(0, 4).join(", ")})`);
   if ((thc.length >= 3 && THC_PRODUCT.test(text)) || (thc.length >= 1 && evasion && THC_PRODUCT.test(text))) reasons.push(`sells cannabis/THC products online (${thc.slice(0, 4).join(", ")})`);
 
-  return { blocked: reasons.length > 0, reasons };
+  if (reasons.length > 0) {
+    // Cannabis alone is restricted goods (warned first); the rest is clearly illegal selling.
+    const onlyThc = reasons.every((r) => r.startsWith("sells cannabis")) && !evasion;
+    return { blocked: true, reasons, severity: onlyThc ? "grey" : "serious", category: "drugs" };
+  }
+
+  if (!opts.licensedDealer) {
+    const kinds = [...new Set(distinct(FIREARM, text).map((w) => w.replace(/s$/, "")))];
+    if (kinds.length >= 3 && FIREARM_CORE.test(text)) {
+      return {
+        blocked: true, category: "weapons", severity: FIREARM_ILLEGAL.test(text) ? "serious" : "grey",
+        reasons: [`sells firearms or ammunition without a verified dealer licence (${kinds.slice(0, 4).join(", ")})`],
+      };
+    }
+  }
+  return { blocked: false, reasons: [] };
 }
 
 // What someone asks us to write or publish. A title is short, so it is judged on the drug plus an offer to get it.

@@ -1,6 +1,5 @@
-import { POLICY_MESSAGE } from "@/lib/seo/policy";
-import { screenSite } from "@/lib/seo/policy-server";
 import { NextResponse } from "next/server";
+import { refuseSite } from "@/lib/policy/enforce";
 import { createClient } from "@/lib/supabase/server";
 import { verifyWordPress, normalizeSite } from "@/lib/publishing/providers/wordpress";
 import { encryptSecret } from "@/lib/security/secrets";
@@ -51,7 +50,8 @@ export async function POST(request: Request) {
   }
 
   // Category check: we do not publish to websites that sell illegal drugs.
-  if ((await screenSite(normalizeSite(siteUrl))).blocked) return NextResponse.json({ error: POLICY_MESSAGE }, { status: 403 });
+  const refusal = await refuseSite(user.id, normalizeSite(siteUrl), "connecting WordPress");
+  if (refusal) return NextResponse.json({ error: refusal }, { status: 403 });
 
   const verified = await verifyWordPress({ siteUrl, username, appPassword });
   if (!verified.ok) return NextResponse.json({ error: verified.error }, { status: 400 });

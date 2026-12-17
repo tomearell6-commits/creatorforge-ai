@@ -35,7 +35,8 @@ import { CREDITS_PER_POST, ARTICLE_IMAGE_CREDITS, MAX_PENDING_REVIEW, needsRevie
 import { chooseCategory } from "./category";
 import { ensureInternalLinks } from "./links";
 import { screenSite } from "@/lib/seo/policy-server";
-import { POLICY_MESSAGE } from "@/lib/seo/policy";
+import { policyMessage } from "@/lib/seo/policy";
+import { recordViolation } from "@/lib/policy/enforce";
 import { uploadMedia } from "@/lib/media/storage";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
@@ -307,7 +308,10 @@ export async function runAutopostForSite(admin: SupabaseClient, siteId: string, 
 
     // 1b) Category check on every run: pause (and tell the owner) if the site sells products we cannot promote.
     const policy = await screenSite(base);
-    if (policy.blocked) throw new StageError("policy", POLICY_MESSAGE, { hard: true });
+    if (policy.blocked) {
+      await recordViolation(admin, { userId: s.user_id, where: "autopilot", subject: base, verdict: policy });
+      throw new StageError("policy", policyMessage(policy), { hard: true });
+    }
 
     // 2) Credits
     const { data: prof } = await admin.from("profiles").select("credits").eq("user_id", s.user_id).maybeSingle();

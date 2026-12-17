@@ -1,5 +1,5 @@
 import { POLICY_MESSAGE, screenTopic } from "@/lib/seo/policy";
-import { screenSite } from "@/lib/seo/policy-server";
+import { refuseSite, refuseTopic } from "@/lib/policy/enforce";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { decryptSecret } from "@/lib/security/secrets";
@@ -39,9 +39,13 @@ export async function POST(request: Request) {
   if (!site) return NextResponse.json({ error: "WordPress site not found." }, { status: 404 });
 
   // Category check: no articles about obtaining illegal drugs, and no publishing to websites that sell them.
-  if (screenTopic(`${article.seo_title ?? ""}. ${article.main_keyword ?? ""}`) || (await screenSite(site.site_url as string)).blocked) {
+  const topic = `${article.seo_title ?? ""}. ${article.main_keyword ?? ""}`;
+  if (screenTopic(topic)) {
+    await refuseTopic(user.id, topic, "publishing");
     return NextResponse.json({ error: POLICY_MESSAGE }, { status: 403 });
   }
+  const refusal = await refuseSite(user.id, site.site_url as string, "publishing");
+  if (refusal) return NextResponse.json({ error: refusal }, { status: 403 });
 
   if ((await getCreditBalance()) < SEO_CREDIT_COSTS.publish) {
     return NextResponse.json({ error: "Not enough credits to publish.", code: "insufficient_credits" }, { status: 402 });

@@ -8,6 +8,7 @@ import { captureError } from "@/lib/logger";
 import { analyzeWebsite } from "./analyze";
 import { readConnectedWordPress } from "./wp-read";
 import { PolicyBlockedError } from "@/lib/seo/policy";
+import { recordViolation } from "@/lib/policy/enforce";
 import { SEO_ANALYSIS_CREDITS } from "@/lib/seo/autopost/limits";
 import { syncPostingWithAnalysis } from "@/lib/seo/autopost/from-analysis";
 
@@ -33,6 +34,7 @@ export async function runProjectAnalysis(admin: SupabaseClient, projectId: strin
       .catch((e) => captureError(e, { category: "jobs", feature: "seo-analysis-sync", projectId }));
   } catch (e) {
     if (!(e instanceof PolicyBlockedError)) captureError(e, { category: "jobs", feature: "seo-analysis", projectId });
+    if (e instanceof PolicyBlockedError && e.verdict) await recordViolation(admin, { userId, where: "website analysis", subject: origin, verdict: e.verdict });
     const message = e instanceof Error ? e.message : "The analysis failed.";
     // Technical notes (if any) go into a field the dashboard does not show, so support can see what the model returned.
     const diag = (e as { diag?: string[] } | null)?.diag;

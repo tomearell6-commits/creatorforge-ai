@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screenSiteContent, screenTopic } from "./policy";
+import { screenSiteContent, screenTopic, policyMessage } from "./policy";
 
 const pad = " Our company profile and contact details are available on this page for visitors. ".repeat(3);
 
@@ -54,6 +54,21 @@ describe("website category check", () => {
   it("refuses article topics about getting drugs, not ones about help or other goods", () => {
     for (const t of ["Buying Crystal Meth Online: The Complete Guide", "meth-crystals-with-delivery", "cocaine for sale", "buy pseudoephedrine powder"]) expect(screenTopic(t)).toBe(true);
     for (const t of ["Cocaine addiction treatment options", "The dangers of buying fentanyl online", "Buy bulk wheat from Kazakhstan", "R600a refrigerant supplier", "Sapphire crystals with delivery"]) expect(screenTopic(t)).toBe(false);
+  });
+  it("blocks a gun shop without a verified licence, and marks discreet selling as serious", () => {
+    const shop = `Online gun store. Handguns, rifles, shotguns and ammunition. Add to cart $299. Buy now. In stock.${pad}`;
+    expect(screenSiteContent(shop)).toMatchObject({ blocked: true, category: "weapons", severity: "grey" });
+    expect(screenSiteContent(`Buy guns online discreetly. ${shop}`).severity).toBe("serious");
+    expect(screenSiteContent(shop, { licensedDealer: true }).blocked).toBe(false);
+    expect(policyMessage(screenSiteContent(shop))).toMatch(/licensed dealers/);
+  });
+  it("does not block ordinary shops that mention guns in passing", () => {
+    expect(screenSiteContent(`Tools. Spray gun with pistol grip, nail gun, massage gun, heat gun. Add to cart $40. Buy now. Free shipping.${pad}`).blocked).toBe(false);
+    expect(screenSiteContent(`Airsoft pistols, rifles and BB pellets. Add to cart $40. Buy now. Free shipping.${pad}`).blocked).toBe(false);
+  });
+  it("treats hard drugs as serious and cannabis alone as restricted goods", () => {
+    expect(screenSiteContent(`Buy crystal meth and cocaine online. Order now $200. Add to cart. Free shipping.${pad}`).severity).toBe("serious");
+    expect(screenSiteContent(`Dispensary. Cannabis flower, pre-rolls, THC gummies. Shop now. In stock $35. Buy now.${pad}`).severity).toBe("grey");
   });
   it("ignores very short or empty pages", () => {
     expect(screenSiteContent("").blocked).toBe(false);

@@ -1,6 +1,7 @@
 import "server-only";
 import { fetchWithTimeout } from "@/lib/http";
 import { screenSiteContent, type PolicyVerdict } from "./policy";
+import { isVerifiedDealer } from "./verified-dealers";
 
 const UA = "Mozilla/5.0 (compatible; CreatorsForgeBot/1.0)";
 
@@ -29,5 +30,5 @@ export async function fetchSiteText(siteUrl: string): Promise<string | null> {
 export async function screenSite(siteUrl: string): Promise<PolicyVerdict & { checked: boolean }> {
   const text = await fetchSiteText(siteUrl);
   if (!text) return { blocked: false, reasons: [], checked: false };
-  return { ...screenSiteContent(text), checked: true };
+  return { ...screenSiteContent(text, { licensedDealer: isVerifiedDealer(siteUrl) }), checked: true };
 }

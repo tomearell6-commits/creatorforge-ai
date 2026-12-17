@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
+import { refuseSite } from "@/lib/policy/enforce";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { limitRequestAsync } from "@/lib/security/ratelimit";
 import { apiError, readJsonBody } from "@/lib/api/respond";
-import { screenSite } from "@/lib/seo/policy-server";
-import { POLICY_MESSAGE } from "@/lib/seo/policy";
 import { buildOffers, type SiteScan } from "@/lib/seo-audit/site";
 import { runOffer } from "@/lib/seo-audit/fixes";
 import { cleanFacts, countFacts } from "@/lib/seo-audit/facts";
@@ -32,8 +31,8 @@ export async function POST(request: Request) {
   const { data: rep } = await supabase.from("seo_audit_reports").select("report_json").eq("audit_id", body.auditId).maybeSingle();
   const site = (rep?.report_json as { site?: SiteScan } | null)?.site;
   if (!site) return apiError("Run a Full Audit first.", 400);
-  const policy = await screenSite(site.origin);
-  if (policy.blocked) return apiError(POLICY_MESSAGE, 403);
+  const refusal = await refuseSite(user.id, site.origin, "site audit rewrite");
+  if (refusal) return apiError(refusal, 403);
 
   const admin = createAdminClient();
   const { data: row } = await admin.from("seo_audit_fixes").select("status, result").eq("audit_id", body.auditId).eq("offer_id", body.offerId).maybeSingle();

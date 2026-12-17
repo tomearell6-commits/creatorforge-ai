@@ -28,6 +28,9 @@ export function AdminUsers() {
   const [edit, setEdit] = useState<EditState>(null);
   const [editVal, setEditVal] = useState("");
   const [editBusy, setEditBusy] = useState(false);
+  const [notice, setNotice] = useState<{ user: Row; action: "ban" | "notice" } | null>(null);
+  const [reason, setReason] = useState("");
+  const [noticeBusy, setNoticeBusy] = useState(false);
 
   async function load() {
     const res = await fetch(`/api/admin/users${q ? `?q=${encodeURIComponent(q)}` : ""}`);
@@ -52,6 +55,27 @@ export function AdminUsers() {
     }
     await load();
     return true;
+  }
+
+  function openNotice(user: Row, action: "ban" | "notice") {
+    setNotice({ user, action });
+    setReason("Your account was used to create or publish content for goods we do not allow (illegal drugs, drug ingredients or unlicensed weapons)");
+  }
+
+  async function sendNotice() {
+    if (!notice) return;
+    setNoticeBusy(true); setMsg(null);
+    const res = await fetch("/api/admin/users", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: notice.user.user_id, action: notice.action, value: reason }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setNoticeBusy(false);
+    if (!res.ok) { setMsg({ kind: "error", text: j.error || "Action failed. Please try again." }); return; }
+    const done = notice.action === "ban" ? "User banned. " : "";
+    setMsg(j.emailSent ? { kind: "success", text: done + "The reason was emailed to them." } : { kind: "error", text: done + "The email could NOT be sent. Check the email settings." });
+    setNotice(null);
+    await load();
   }
 
   function openEdit(user: Row, field: "set_credits" | "set_role") {
@@ -120,6 +144,9 @@ export function AdminUsers() {
                     {u.status === "suspended"
                       ? <button className="text-green-600 underline" onClick={async () => { const ok = await act(u.user_id, "activate"); if (ok) setMsg({ kind: "success", text: "User activated." }); }}>Activate</button>
                       : <button className="text-amber-600 underline" onClick={() => setConfirmState({ user: u, action: "suspend" })}>Suspend</button>}
+                    {u.status === "suspended"
+                      ? <button className="text-red-600 underline" onClick={() => openNotice(u, "notice")}>Email reason</button>
+                      : <button className="text-red-600 underline" onClick={() => openNotice(u, "ban")}>Ban &amp; email reason</button>}
                     <button className="text-brand-600 underline" onClick={() => openEdit(u, "set_credits")}>Set credits</button>
                     <button className="text-brand-600 underline" onClick={() => openEdit(u, "set_role")}>Plan</button>
                     <button className="text-red-600 underline" onClick={() => setConfirmState({ user: u, action: "delete" })}>Delete</button>
@@ -153,6 +180,23 @@ export function AdminUsers() {
         onConfirm={runConfirm}
         onCancel={() => setConfirmState(null)}
       />
+
+      {notice && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onClick={() => { if (!noticeBusy) setNotice(null); }}>
+          <div role="dialog" aria-modal="true" aria-label="Email the reason" className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-lg font-semibold text-foreground">{notice.action === "ban" ? "Ban user and email the reason" : "Email the reason"}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{notice.user.full_name ?? notice.user.user_id.slice(0, 8)}</p>
+            <div className="mt-4">
+              <Label htmlFor="admin-ban-reason">Reason (the user reads this)</Label>
+              <textarea id="admin-ban-reason" autoFocus rows={4} value={reason} onChange={(e) => setReason(e.target.value)} className="w-full rounded-lg border border-border bg-background p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500" />
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setNotice(null)} disabled={noticeBusy}>Cancel</Button>
+              <Button onClick={sendNotice} disabled={noticeBusy || !reason.trim()}>{noticeBusy ? "Sending…" : notice.action === "ban" ? "Ban and send" : "Send"}</Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {edit && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" onClick={() => { if (!editBusy) setEdit(null); }}>

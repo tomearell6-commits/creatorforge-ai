@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { POLICY_MESSAGE, screenTopic } from "@/lib/seo/policy";
-import { screenSite } from "@/lib/seo/policy-server";
+import { refuseSite, refuseTopic } from "@/lib/policy/enforce";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSecret } from "@/lib/security/secrets";
 import { publishArticleToWordPress } from "@/lib/seo/publish";
@@ -42,7 +42,10 @@ export async function GET(request: Request) {
       if (!site) { results.push({ id: article.id, ok: false, note: "no site" }); continue; }
 
       // Category check: no articles about obtaining illegal drugs, and no publishing to websites that sell them.
-      if (screenTopic(`${article.seo_title ?? ""}. ${article.main_keyword ?? ""}`) || (await screenSite(site.site_url as string)).blocked) {
+      const topic = `${article.seo_title ?? ""}. ${article.main_keyword ?? ""}`;
+      const badTopic = screenTopic(topic);
+      if (badTopic) await refuseTopic(article.user_id as string, topic, "scheduled publishing");
+      if (badTopic || (await refuseSite(article.user_id as string, site.site_url as string, "scheduled publishing"))) {
         await admin.from("seo_articles").update({ status: "failed" }).eq("id", article.id);
         await admin.from("wordpress_publish_history").insert({ user_id: article.user_id, article_id: article.id, wordpress_site_id: site.id, status: "failed", error: POLICY_MESSAGE });
         results.push({ id: article.id, ok: false, note: "not allowed by content policy" });
