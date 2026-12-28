@@ -23,6 +23,8 @@ const NOTIF_ICON: Record<string, { Icon: LucideIcon; tint: string }> = {
   subscription_renewed: { Icon: RefreshCw,     tint: BLUE },
   subscription_reminder:{ Icon: CalendarClock, tint: BLUE },
   subscription_expired: { Icon: CalendarX,     tint: RED },
+  subscription_grace:   { Icon: CalendarClock, tint: AMBER },
+  subscription_grace_final: { Icon: CalendarClock, tint: RED },
   subscription_cancelled:{ Icon: Ban,          tint: RED },
   payment_failed:       { Icon: CreditCard,    tint: RED },
   weekly_summary:       { Icon: FileBarChart,  tint: BLUE },

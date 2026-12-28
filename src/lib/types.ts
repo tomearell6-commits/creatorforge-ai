@@ -233,6 +233,7 @@ export type NotificationType =
   | "credits_critical" | "credits_exhausted"
   | "subscription_reminder" | "payment_failed" | "subscription_expired"
   | "subscription_cancelled" | "topup_success" | "weekly_summary"
+  | "subscription_grace" | "subscription_grace_final"
   // AI Email Assistant
   | "email_attention" | "email_summary"
   // Unified publishing & promotion

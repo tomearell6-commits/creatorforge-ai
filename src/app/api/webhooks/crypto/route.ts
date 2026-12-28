@@ -7,6 +7,7 @@ import { creditWalletAdmin, notifyWallet } from "@/lib/credits/wallet";
 import { captureError } from "@/lib/logger";
 import { notify, clearCreditDedup } from "@/lib/notifications/service";
 import { topupSuccessEmail } from "@/lib/email/templates";
+import { nextPeriodEnd } from "@/lib/billing/crypto-expiry";
 
 /**
  * Crypto IPN webhook. Verifies the signature via the configured provider, then:
@@ -80,14 +81,17 @@ export async function POST(request: Request) {
     // Billing Center: subscription state + numbered invoice + history entry.
     const planObj = PLANS.find((p) => p.id === plan);
     const priorPrice = PLANS.find((p) => p.id === prior?.plan)?.price ?? 0;
+    const { data: existingSub } = await admin
+      .from("subscriptions").select("id, plan, status, provider, current_period_end").eq("user_id", userId)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    // Renewing the same running crypto plan early adds 30 days to the days left; anything else starts 30 days from today.
+    const sameRunningPlan = !!existingSub && existingSub.plan === plan && existingSub.status === "active" && existingSub.provider === "crypto";
     const subRow = {
       user_id: userId, plan, status: "active", billing_cycle: "monthly",
-      provider: "crypto", current_period_end: new Date(Date.now() + 30 * 864e5).toISOString(),
+      provider: "crypto",
+      current_period_end: nextPeriodEnd({ existingEnd: existingSub?.current_period_end, samePlan: sameRunningPlan, now: new Date() }).toISOString(),
       updated_at: new Date().toISOString(),
     };
-    const { data: existingSub } = await admin
-      .from("subscriptions").select("id").eq("user_id", userId)
-      .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (existingSub) await admin.from("subscriptions").update(subRow).eq("id", existingSub.id);
     else await admin.from("subscriptions").insert(subRow);
     await recordInvoice({

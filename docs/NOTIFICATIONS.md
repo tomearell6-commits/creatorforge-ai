@@ -11,6 +11,7 @@ thresholds, subscription renewals, payment failures, and top-ups.
 ## Alert rules
 - **Credits** (cron, every 6h): 25% → low, 10% → critical, 0 → exhausted. Only the most-severe crossed threshold fires per run. Thresholds are admin-editable (`notification_rules.credit_thresholds`).
 - **Subscription** (cron, daily 08:00): reminders at 14 / 7 / 3 / 1 days before `current_period_end` (admin-editable `subscription_reminders`).
+- **Crypto plan expiry** (same daily job, `src/lib/billing/crypto-expiry*.ts`): crypto plans never auto-renew. When the paid period ends the customer gets a notice and keeps full access for 7 days (until the end of the 7th day), gets a last-day reminder, then the profile goes back to `free` and the subscription row is set to `canceled`. Credits are kept; paying again restores the plan at once. Plans set by hand (profile plan differs from the subscription) are never touched. `?dry=1` on the job URL shows what it would do without sending or changing anything.
 - **Event-driven** (webhooks): top-up success, subscription renewed, payment failed, subscription cancelled/expired.
 
 ## Duplicate prevention

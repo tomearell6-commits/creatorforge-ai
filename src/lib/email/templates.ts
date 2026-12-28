@@ -75,6 +75,7 @@ export function suspiciousActivityEmail(details: string) {
 // ---- Credit & subscription notification emails --------------------------
 const CREDITS_URL = `${APP_URL}/dashboard/credits`;
 const BILLING_URL = `${APP_URL}/dashboard/billing`;
+const PLANS_URL = `${APP_URL}/dashboard/billing/plans`;
 const SUPPORT_URL = `${APP_URL}/dashboard/support`;
 const link = (url: string, label: string) => `<a href="${url}" style="color:#4d7c0f;font-weight:600;text-decoration:underline">${label}</a>`;
 const SUPPORT_FOOT = `Need help? Contact ${link(SUPPORT_URL, "support")}. Manage alerts in Settings → Notifications.`;
@@ -125,13 +126,50 @@ const REMINDER_SUBJECTS: Record<number, string> = {
   3: "Your CreatorsForge.io subscription renews in 3 days",
   1: "Your CreatorsForge.io subscription renews tomorrow",
 };
-export function subscriptionReminderEmail(opts: { planName: string; days: number; renewalDate: string }) {
-  const subject = REMINDER_SUBJECTS[opts.days] || "Your CreatorsForge.io subscription renews soon";
+export function subscriptionReminderEmail(opts: { planName: string; days: number; renewalDate: string; autoRenews?: boolean }) {
+  const autoRenews = opts.autoRenews !== false;
   const when = opts.days === 1 ? "tomorrow" : `in ${opts.days} days`;
+  if (!autoRenews) {
+    // Crypto plans are paid by hand and never renew on their own, so say what the customer has to do.
+    const subject = opts.days === 1 ? "Your CreatorsForge.io plan ends tomorrow" : `Your CreatorsForge.io plan ends in ${opts.days} days`;
+    return {
+      subject,
+      html: layout({ heading: subject, body: `Your <b>${opts.planName}</b> plan ends ${when} (${opts.renewalDate}). Crypto plans do not renew by themselves, so renew before then to keep your plan and its monthly credits. After the end date you still get 7 more days before the plan goes back to Free.`, buttonLabel: "Renew my plan", buttonUrl: PLANS_URL, footnote: SUPPORT_FOOT }),
+      text: `Your CreatorsForge.io ${opts.planName} plan ends ${when} (${opts.renewalDate}). Crypto plans do not renew by themselves. Renew: ${PLANS_URL}`,
+    };
+  }
+  const subject = REMINDER_SUBJECTS[opts.days] || "Your CreatorsForge.io subscription renews soon";
   return {
     subject,
     html: layout({ heading: subject, body: `Your <b>${opts.planName}</b> plan renews ${when} (${opts.renewalDate}). No action is needed if your payment details are up to date.`, buttonLabel: "Manage Billing", buttonUrl: BILLING_URL, footnote: SUPPORT_FOOT }),
     text: `Your CreatorsForge.io ${opts.planName} subscription renews ${when} (${opts.renewalDate}). Manage: ${BILLING_URL}`,
+  };
+}
+/** Crypto plan: the paid period ended; full access continues until `lastDay`. */
+export function cryptoGraceEmail(opts: { planName: string; endedOn: string; lastDay: string }) {
+  const subject = "Your CreatorsForge.io plan has ended - you have 7 days to renew";
+  return {
+    subject,
+    html: layout({ heading: "Your plan period has ended", body: `Your <b>${opts.planName}</b> plan ended on ${opts.endedOn}. Crypto plans do not renew by themselves, so we are keeping everything switched on for you until the end of <b>${opts.lastDay}</b>. Renew by then and nothing changes. If you do not, your account goes back to the Free plan. Your credits are kept either way.`, buttonLabel: "Renew my plan", buttonUrl: PLANS_URL, footnote: SUPPORT_FOOT }),
+    text: `Your CreatorsForge.io ${opts.planName} plan ended on ${opts.endedOn}. Everything stays on until the end of ${opts.lastDay}. Renew to keep your plan: ${PLANS_URL}`,
+  };
+}
+/** Crypto plan: last day of the grace period. */
+export function cryptoGraceFinalEmail(opts: { planName: string; lastDay: string }) {
+  const subject = "Last day: renew your CreatorsForge.io plan to keep it";
+  return {
+    subject,
+    html: layout({ heading: "Your plan ends after today", body: `Today (<b>${opts.lastDay}</b>) is the last day of your <b>${opts.planName}</b> plan. Renew now and everything carries on. Otherwise your account moves to the Free plan tomorrow. Your credits stay in your wallet.`, buttonLabel: "Renew my plan", buttonUrl: PLANS_URL, footnote: SUPPORT_FOOT }),
+    text: `Last day of your CreatorsForge.io ${opts.planName} plan (${opts.lastDay}). Renew: ${PLANS_URL}`,
+  };
+}
+/** Crypto plan: the grace period is over and the account is back on Free. */
+export function cryptoDowngradedEmail(opts: { planName: string }) {
+  const subject = "Your CreatorsForge.io plan has ended";
+  return {
+    subject,
+    html: layout({ heading: "Your account is back on the Free plan", body: `Your <b>${opts.planName}</b> plan was not renewed, so your account is now on the Free plan. Your credits and everything you created are still there. Renew any time and your plan comes back straight away.`, buttonLabel: "Renew my plan", buttonUrl: PLANS_URL, footnote: SUPPORT_FOOT }),
+    text: `Your CreatorsForge.io ${opts.planName} plan ended and your account is on the Free plan. Your credits are kept. Renew: ${PLANS_URL}`,
   };
 }
 export function paymentFailedEmail(planName: string) {

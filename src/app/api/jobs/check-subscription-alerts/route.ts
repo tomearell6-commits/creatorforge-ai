@@ -3,12 +3,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { notify } from "@/lib/notifications/service";
 import { subscriptionReminderEmail } from "@/lib/email/templates";
 import { captureError } from "@/lib/logger";
+import { runCryptoExpiry } from "@/lib/billing/crypto-expiry-run";
 
 /**
  * Subscription renewal reminder scanner (Vercel Cron). Secured by CRON_SECRET.
  * For every active subscription with a known period end, computes days-until-
  * renewal and, when that count is one of the configured reminder days, sends a
  * reminder. The notification service owns dedup, preferences, and logging.
+ * Then it closes out crypto plans whose paid period has ended (7-day grace, see crypto-expiry.ts).
+ * Add ?dry=1 to see what the expiry step WOULD do without sending or changing anything.
  */
 export const dynamic = "force-dynamic";
 
@@ -26,7 +29,7 @@ async function run(request: Request) {
 
   const { data: subs } = await admin
     .from("subscriptions")
-    .select("id, user_id, plan, status, current_period_end, provider_sub_id")
+    .select("id, user_id, plan, status, current_period_end, provider_sub_id, provider")
     .eq("status", "active")
     .not("current_period_end", "is", null);
 
@@ -44,12 +47,17 @@ async function run(request: Request) {
       if (!email) continue;
 
       const renewalDate = String(sub.current_period_end).slice(0, 10);
+      const isCrypto = sub.provider === "crypto";
       const res = await notify(admin, {
         userId: sub.user_id, email, type: "subscription_reminder", category: "subscription",
-        title: `Subscription renews ${days === 1 ? "tomorrow" : "in " + days + " days"}`,
-        message: `Your ${sub.plan} plan renews on ${renewalDate}. No action is needed if your payment details are up to date.`,
-        ctaLabel: "Manage Billing", ctaUrl: "/dashboard/billing",
-        mail: subscriptionReminderEmail({ planName: sub.plan, days, renewalDate }),
+        title: isCrypto
+          ? `Your plan ends ${days === 1 ? "tomorrow" : "in " + days + " days"}`
+          : `Subscription renews ${days === 1 ? "tomorrow" : "in " + days + " days"}`,
+        message: isCrypto
+          ? `Your ${sub.plan} plan ends on ${renewalDate}. Crypto plans do not renew by themselves, so renew before then to keep your plan.`
+          : `Your ${sub.plan} plan renews on ${renewalDate}. No action is needed if your payment details are up to date.`,
+        ctaLabel: isCrypto ? "Renew my plan" : "Manage Billing", ctaUrl: isCrypto ? "/dashboard/billing/plans" : "/dashboard/billing",
+        mail: subscriptionReminderEmail({ planName: sub.plan, days, renewalDate, autoRenews: !isCrypto }),
         dedup: { threshold: String(days), billingPeriod: renewalDate, subscriptionId: sub.provider_sub_id ?? sub.id },
       });
       if (res.sent) sent++;
@@ -58,7 +66,17 @@ async function run(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, checked, sent });
+  // Crypto plans that ran out: notice, 7 days of grace, then back to Free. Never lets a failure here hide the reminders above.
+  let expiry: unknown = null;
+  try {
+    const dry = new URL(request.url).searchParams.get("dry") === "1";
+    expiry = await runCryptoExpiry(admin, { dryRun: dry });
+  } catch (e) {
+    captureError(e, { category: "jobs", feature: "crypto-expiry" });
+    expiry = { error: "crypto expiry step failed" };
+  }
+
+  return NextResponse.json({ ok: true, checked, sent, expiry });
 }
 
 export async function GET(request: Request) {

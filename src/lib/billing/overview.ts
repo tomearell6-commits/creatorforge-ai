@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getWalletSummary, type WalletSummary } from "@/lib/credits/wallet";
 import { PLANS } from "@/lib/constants";
 import { CREDIT_WARN_LEVELS, EXPIRY_WARN_DAYS } from "@/config/billing";
+import { graceLastDay } from "@/lib/billing/crypto-expiry";
 
 export type BillingWarning = {
   severity: "info" | "warning" | "critical";
@@ -108,8 +109,19 @@ export async function getBillingOverview(): Promise<BillingOverview | null> {
     monthlySpendUsd: Math.round(monthlySpendUsd * 100) / 100,
     nextBillingAmountUsd: plan && plan.price > 0 ? plan.price : null,
     usagePct,
-    warnings: buildWarnings(wallet, daysUntilRenewal),
+    warnings: [...graceWarnings(sub?.provider, sub?.status, periodEnd), ...buildWarnings(wallet, daysUntilRenewal)],
   };
+}
+
+/** A crypto plan whose paid period ended but is still inside its 7 days of grace: tell the customer plainly. */
+export function graceWarnings(provider: string | null | undefined, status: string | null | undefined, periodEnd: string | null | undefined, now = Date.now()): BillingWarning[] {
+  if (provider !== "crypto" || status !== "active" || !periodEnd || Date.parse(periodEnd) > now) return [];
+  return [{
+    severity: "critical",
+    title: "Your plan period has ended",
+    body: `Crypto plans do not renew by themselves. Everything stays on until the end of ${graceLastDay(periodEnd)}. Renew by then, or your account moves to the Free plan. Your credits are kept either way.`,
+    actions: [{ label: "Renew my plan", href: "/dashboard/billing/plans" }],
+  }];
 }
 
 /** Low-credit (30/15/5%) + expiry (30/14/7/3/1 day) warnings with actions. */
