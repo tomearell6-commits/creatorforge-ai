@@ -177,7 +177,7 @@ export function SeoResults() {
           <div>
             <CardTitle>Google Search Console</CardTitle>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-              See what Google itself reports for your websites: how often they appear in search, who clicks, and whether each article is indexed. The connection is <strong>read-only</strong>: we can look, never change anything. Your login is stored encrypted and you can disconnect at any time.
+              See what Google itself reports for your websites: how often they appear in search, who clicks, and whether each article is indexed. This connection is <strong>read-only</strong>: we can look, never change anything. Only if you choose it on the Indexing page do we also ask to send sitemaps or set a website up for you, and then only for that. Your login is stored encrypted and you can disconnect at any time.
             </p>
           </div>
           <Button size="sm" disabled={busy || !boot.configured} onClick={connect}>{busy ? <Spinner size="sm" /> : connected ? "Add another Google account" : "Connect Google Search Console"}</Button>
