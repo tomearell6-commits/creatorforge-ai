@@ -435,7 +435,7 @@ export async function runAutopostForSite(admin: SupabaseClient, siteId: string, 
     await admin.rpc("wallet_adjust", { p_user: s.user_id, p_amount: -CREDITS_PER_POST, p_type: "publishing", p_reason: "seo_autopost" });
     // Tell Bing, Yandex, Naver, Seznam and Yep immediately (free; skipped honestly if not connected).
     const indexNow = heldOnSite
-      ? { message: "Sent to your website, which is holding it for your approval. It is not public yet, so search engines have not been told. If you did not ask your site to hold new posts, the WordPress user CreatorsForge signs in with probably needs the Editor or Author role (WordPress, Users)." }
+      ? { message: "Sent to your website, which is holding it for your approval. It is not public yet, so search engines have not been told. If you did not ask your site to hold new posts, check your site's own publishing settings. On WordPress, the user CreatorsForge signs in with also needs the Editor role (WordPress, Users)." }
       : await notifyIndexNow(admin, res.url);
     await admin.from("seo_autopost_sites").update({
       topic_queue: rest, last_run_at: nowIso, last_success_at: nowIso, posts_published: (s.posts_published ?? 0) + 1,

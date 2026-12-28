@@ -124,7 +124,7 @@ export async function completeDelivery(admin: SupabaseClient, wordpressSiteId: s
   });
   if (stored.charge > 0) await admin.rpc("wallet_adjust", { p_user: item.user_id, p_amount: -stored.charge, p_type: "publishing", p_reason: "seo_autopost_pull" });
 
-  const indexNowRaw = live && url ? await notifyIndexNow(admin, url) : { message: "Created on your website, which is holding it for your approval there. It is not public yet. If you did not ask your site to hold new posts, the WordPress user CreatorsForge signs in with probably needs the Editor or Author role (WordPress, Users)." };
+  const indexNowRaw = live && url ? await notifyIndexNow(admin, url) : { message: "Created on your website, which is holding it for your approval there. It is not public yet. If you did not ask your site to hold new posts, check your site's own publishing settings. On WordPress, the user CreatorsForge signs in with also needs the Editor role (WordPress, Users)." };
   // If the website could not attach the cover picture, say so plainly in the activity row: the plugin keeps retrying by itself.
   const imageNote = report.imageError ? ` The cover image could not be attached yet (${String(report.imageError).slice(0, 160)}); your website will keep retrying.` : "";
   const indexNow = { ...indexNowRaw, message: `${indexNowRaw.message}${imageNote}` };
