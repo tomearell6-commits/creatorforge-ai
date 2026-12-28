@@ -171,7 +171,7 @@ export function IndexingHub() {
           <Card className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle>1 · Google</CardTitle>
-              {g?.state === "ok" && <Badge variant="success">Connected · {g.email}</Badge>}
+              {g?.state === "ok" && <Badge variant="success" className="normal-case">Connected · {g.email}</Badge>}
             </div>
 
             {g?.state === "not_connected" && (
