@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { limitRequestAsync, rateLimitAsync } from "@/lib/security/ratelimit";
 import { logSecurityEvent } from "@/lib/security/events";
+import { captureError } from "@/lib/logger";
 
 const GENERIC = { ok: true, message: "If this email exists, a reset link has been sent." };
 
@@ -25,11 +26,15 @@ export async function POST(request: Request) {
 
   const origin = new URL(request.url).origin;
   const supabase = await createClient();
-  // resetPasswordForEmail does not error on unknown addresses; we ignore the
-  // result entirely and never branch on it, preserving non-enumeration.
-  await supabase.auth.resetPasswordForEmail(clean, {
+  // The customer always gets the same answer (non-enumeration: the login service only errors for
+  // addresses that exist). A failed send is reported to us instead, so a full email quota is noticed.
+  const { error } = await supabase.auth.resetPasswordForEmail(clean, {
     redirectTo: `${origin}/auth/callback?next=/reset-password`,
-  }).catch(() => {});
+  }).catch((e: unknown) => ({ error: e as { status?: number; code?: string; message?: string } }));
+  if (error) {
+    const e = error as { status?: number; code?: string; message?: string };
+    captureError(new Error(`Password reset email not sent: ${e.code ?? e.status ?? e.message ?? "unknown"}`), { category: "auth", feature: "password-reset-email", limited: e.status === 429 || /rate_limit/.test(e.code ?? "") });
+  }
 
   await logSecurityEvent({
     eventType: "PASSWORD_RESET_REQUESTED",

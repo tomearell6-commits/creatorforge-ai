@@ -28,6 +28,7 @@ export function ForgotPasswordForm() {
       <div className="space-y-4">
         <Alert variant="success" title="Check your inbox">
           If this email exists, a reset link has been sent. The link expires shortly for your security.
+          Nothing after a few minutes? Check your spam folder, then wait a little and try again. Our email service can be busy.
         </Alert>
         <Link href="/login" className="block text-center text-sm font-medium text-brand-600 hover:underline">Back to log in</Link>
       </div>
