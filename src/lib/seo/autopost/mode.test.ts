@@ -38,3 +38,14 @@ describe("category choice", () => {
     expect(chooseCategory({ fromWriter: "", intent: "Informational" })).toBe("Guides");
   });
 });
+
+describe("maxFailuresFor", () => {
+  it("gives the AI-dependent stages more tries than connection/publish problems", async () => {
+    const { maxFailuresFor } = await import("./limits");
+    expect(maxFailuresFor("article")).toBe(6);
+    expect(maxFailuresFor("image")).toBe(6);
+    expect(maxFailuresFor("connection")).toBe(3);
+    expect(maxFailuresFor("publish")).toBe(3);
+    expect(maxFailuresFor(undefined)).toBe(3);
+  });
+});

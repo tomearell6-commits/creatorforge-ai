@@ -31,7 +31,7 @@ import { captureError } from "@/lib/logger";
 import { isProviderBillingError, PROVIDER_WAIT_MESSAGE, writingServiceAvailable } from "@/lib/ai/billing";
 import { planTopics, type Topic } from "./topics";
 import { isSiteDue, startOfUtcDay } from "./schedule";
-import { CREDITS_PER_POST, ARTICLE_IMAGE_CREDITS, MAX_PENDING_REVIEW, needsReview } from "./limits";
+import { CREDITS_PER_POST, ARTICLE_IMAGE_CREDITS, MAX_PENDING_REVIEW, needsReview, maxFailuresFor } from "./limits";
 import { chooseCategory } from "./category";
 import { ensureInternalLinks } from "./links";
 import { screenSite } from "@/lib/seo/policy-server";
@@ -41,7 +41,6 @@ import { uploadMedia } from "@/lib/media/storage";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://www.creatorsforge.io";
-const MAX_FAILURES = 3;
 
 type Stage = "connection" | "policy" | "credits" | "review" | "topic" | "image" | "article" | "publish" | "provider";
 
@@ -586,7 +585,7 @@ async function saveDraftForReview(a: {
 async function handleFailure(admin: SupabaseClient, s: SiteRow, err: StageError, title: string | undefined, started: number): Promise<RunOutcome> {
   const soft = !!err.opts.soft;
   const failures = soft ? s.consecutive_failures ?? 0 : (s.consecutive_failures ?? 0) + 1;
-  const deactivate = !soft && (!!err.opts.hard || failures >= MAX_FAILURES);
+  const deactivate = !soft && (!!err.opts.hard || failures >= maxFailuresFor(err.stage));
   const nowIso = new Date().toISOString();
 
   await admin.from("seo_autopost_sites").update({

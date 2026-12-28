@@ -26,7 +26,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const studio = STUDIOS.find((s) => s.id === slug);
   if (!studio) return { title: "Studio not found — CreatorsForge.io" };
-  const title = `${studio.title} — ${studio.tagline.replace(/\.$/, "")} | CreatorsForge.io`;
+  // Brand once, and only if the whole title still fits what Google shows (about 65 characters).
+  const base = `${studio.title} — ${studio.tagline.replace(/\.$/, "")}`;
+  const title = base.length + " | CreatorsForge.io".length <= 65 ? `${base} | CreatorsForge.io` : base;
   const description = PUBLIC_INTRO[studio.id] || studio.purpose;
   return {
     title: { absolute: title },

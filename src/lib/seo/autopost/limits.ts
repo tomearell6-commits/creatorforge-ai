@@ -46,3 +46,12 @@ export function siteLimitForPlan(plan: string | null | undefined): number {
 export function estimateMonthlyCredits(postsPerDay: number): number {
   return CREDITS_PER_POST * Math.max(1, Math.min(2, postsPerDay)) * 30;
 }
+
+/**
+ * How many failed runs in a row before an Autopilot site is paused. Writing the article depends on the AI's answer,
+ * which now and then comes back unusable for reasons that have nothing to do with the customer's site, so it gets
+ * more tries before we stop. Connection, policy and publishing problems still pause after 3.
+ */
+export function maxFailuresFor(stage: string | null | undefined): number {
+  return stage === "article" || stage === "image" ? 6 : 3;
+}
