@@ -2,12 +2,12 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cacheGet, cacheSet, listProperties, tokenFor, type Connection } from "./google";
 import { pickProperty, type GscProperty } from "./overview";
-import { hasWriteScope } from "./scope";
+import { hasSetupScope, hasWriteScope } from "./scope";
 
 export type Resolved =
   | { state: "ok"; property: string; token: string; email: string; canSubmit: boolean }
   | { state: "not_connected" }
-  | { state: "no_property"; properties: string[] }
+  | { state: "no_property"; properties: string[]; canSetup: boolean; email: string | null }
   | { state: "reconnect"; message: string };
 
 const PROPS_TTL = 60 * 60_000; // a property list changes rarely
@@ -20,6 +20,8 @@ export async function resolveProperty(admin: SupabaseClient, userId: string, hos
 
   const all: string[] = [];
   let lastError = "";
+  const setup = list.find((c) => c.status === "connected" && hasSetupScope(c.scope));
+  const anyEmail = list.find((c) => c.status === "connected")?.google_email ?? null;
   for (const c of list) {
     const t = await tokenFor(admin, c);
     if ("error" in t) { lastError = t.error; continue; }
@@ -36,5 +38,5 @@ export async function resolveProperty(admin: SupabaseClient, userId: string, hos
     if (match) return { state: "ok", property: match, token: t.token, email: c.google_email, canSubmit: hasWriteScope(c.scope) };
   }
   if (all.length === 0 && lastError) return { state: "reconnect", message: lastError };
-  return { state: "no_property", properties: all };
+  return { state: "no_property", properties: all, canSetup: !!setup, email: setup?.google_email ?? anyEmail };
 }

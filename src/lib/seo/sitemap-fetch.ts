@@ -15,6 +15,9 @@ async function getText(url: string, ms = 10_000): Promise<string | null> {
   } catch { return null; }
 }
 
+/** The text of a public web page (blocked for private addresses), or null. */
+export const fetchPublicText = getText;
+
 export type FoundSitemap = { url: string; kind: "index" | "urlset"; count: number };
 
 /** The sitemaps a website really serves: those its robots.txt names, then the usual file names. */

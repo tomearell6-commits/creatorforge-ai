@@ -220,6 +220,36 @@ export function weeklySummaryEmail(name: string | null, r: WeeklyEmailReport) {
   };
 }
 
+const escHtml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export type IndexingDigestGroup = { site: string; pages: { title: string; url: string; days: number; why: string }[] };
+
+/** Weekly follow-up: pages live a week or more that Google has not indexed yet. */
+export function indexingDigestEmail(name: string | null, groups: IndexingDigestGroup[]) {
+  const total = groups.reduce((n, g) => n + g.pages.length, 0);
+  const blocks = groups.map((g) => {
+    const rows = g.pages.slice(0, 8).map((p) => `<li style="margin:8px 0">
+        <a href="${escHtml(p.url)}" style="color:#0f1b0a;font-weight:600">${escHtml(p.title)}</a>
+        <span style="color:#8a9382"> · live ${p.days} days</span><br/>
+        <span style="font-size:12px;color:#5b6654">${escHtml(p.why)}</span></li>`).join("");
+    const more = g.pages.length > 8 ? `<li style="color:#8a9382">…and ${g.pages.length - 8} more</li>` : "";
+    return `<div style="margin-top:14px"><b>${escHtml(g.site)}</b> · ${g.pages.length} page${g.pages.length === 1 ? "" : "s"}<ul style="margin:6px 0 0;padding-left:18px">${rows}${more}</ul></div>`;
+  }).join("");
+  const body = `Hi ${escHtml(name || "there")}, ${total} of your pages ${total === 1 ? "has" : "have"} been live for a week or more, but Google has not added ${total === 1 ? "it" : "them"} to its index yet.${blocks}
+    <div style="margin-top:16px;padding:12px 14px;background:#f7fee7;border-radius:10px">
+      <b>What to do</b><ol style="margin:8px 0 0;padding-left:18px;color:#3f4b39">
+        <li style="margin:4px 0">Open Indexing and make sure your sitemap was sent and shows no errors.</li>
+        <li style="margin:4px 0">In Google Search Console, paste a page address in the top bar and press <b>Request indexing</b>. Google only allows that button to be pressed by hand.</li>
+        <li style="margin:4px 0">Give it a few more days. Nobody can force Google to index a page.</li>
+      </ol>
+    </div>`;
+  return {
+    subject: `${total} page${total === 1 ? " is" : "s are"} not in Google yet`,
+    html: layout({ heading: "Pages waiting to be indexed", body, buttonLabel: "Open Indexing", buttonUrl: `${APP_URL}/dashboard/seo/indexing`, footnote: `You get this once a week, only when something is waiting. Turn it off in Settings → Notifications (weekly summary email).` }),
+    text: `${total} page${total === 1 ? "" : "s"} live a week or more are not in Google yet. Open ${APP_URL}/dashboard/seo/indexing to follow up.`,
+  };
+}
+
 // ---- Two-Factor Authentication emails ------------------------------------
 const SECURITY_URL = `${APP_URL}/dashboard/settings`;
 

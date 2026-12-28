@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { encryptSecret, decryptSecret } from "@/lib/security/secrets";
 import { fetchWithTimeout } from "@/lib/http";
 import type { GscProperty, GscRow } from "./overview";
-import { GSC_WRITE_SCOPE, shapeSitemaps, type SitemapStatus } from "./scope";
+import { GSC_VERIFY_SCOPE, GSC_WRITE_SCOPE, shapeSitemaps, type SitemapStatus } from "./scope";
 
 /**
  * Google Search Console, read-only. Which Google client it signs in with, first one set wins:
@@ -12,7 +12,12 @@ import { GSC_WRITE_SCOPE, shapeSitemaps, type SitemapStatus } from "./scope";
  */
 export const GSC_SCOPE = "openid email https://www.googleapis.com/auth/webmasters.readonly";
 
-const GSC_WRITE_SCOPE_REQUEST = `openid email ${GSC_WRITE_SCOPE}`;
+export type AccessLevel = "read" | "write" | "setup";
+const SCOPE_FOR: Record<AccessLevel, string> = {
+  read: GSC_SCOPE,
+  write: `openid email ${GSC_WRITE_SCOPE}`,
+  setup: `openid email ${GSC_WRITE_SCOPE} ${GSC_VERIFY_SCOPE}`,
+};
 
 const clientId = () => process.env.GSC_CLIENT_ID || process.env.GOOGLE_BUSINESS_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID || "";
 const clientSecret = () => process.env.GSC_CLIENT_SECRET || process.env.GOOGLE_BUSINESS_CLIENT_SECRET || process.env.YOUTUBE_CLIENT_SECRET || "";
@@ -21,13 +26,13 @@ export const gscProjectNumber = () => clientId().split("-")[0] || null;
 export const gscConfigured = () => !!clientId() && !!clientSecret();
 export const gscRedirectUri = () => `${process.env.NEXT_PUBLIC_APP_URL || "https://www.creatorsforge.io"}/api/seo/gsc/callback`;
 
-/** `write` asks for the wider permission that lets us submit sitemaps for the user. Only on their explicit choice. */
-export function authorizeUrl(state: string, write = false, loginHint?: string): string {
+/** `write` also lets us submit sitemaps; `setup` also lets us verify and add a website for the user. Only on their explicit choice. */
+export function authorizeUrl(state: string, level: AccessLevel = "read", loginHint?: string): string {
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.searchParams.set("client_id", clientId());
   url.searchParams.set("redirect_uri", gscRedirectUri());
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", write ? GSC_WRITE_SCOPE_REQUEST : GSC_SCOPE);
+  url.searchParams.set("scope", SCOPE_FOR[level]);
   if (loginHint) url.searchParams.set("login_hint", loginHint);
   url.searchParams.set("access_type", "offline");
   url.searchParams.set("prompt", "consent");
@@ -108,6 +113,29 @@ export async function listSitemaps(token: string, property: string) {
   const r = await gjson<{ sitemap?: Parameters<typeof shapeSitemaps>[0] }>(token, `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(property)}/sitemaps`);
   if (!r.ok) return r;
   return { ok: true as const, data: shapeSitemaps(r.data.sitemap) satisfies SitemapStatus[] };
+}
+
+const SITE_VERIFICATION = "https://www.googleapis.com/siteVerification/v1";
+
+/** The tag Google wants in the home page of a website (verification by "meta tag"). */
+export async function getVerificationTag(token: string, origin: string) {
+  const r = await gjson<{ token?: string }>(token, `${SITE_VERIFICATION}/token`, {
+    method: "POST", body: JSON.stringify({ site: { type: "SITE", identifier: `${origin}/` }, verificationMethod: "META" }),
+  });
+  if (!r.ok) return r;
+  return r.data.token ? { ok: true as const, data: r.data.token } : { ok: false as const, status: 502, message: "Google did not give a verification tag." };
+}
+
+/** Ask Google to check that the tag is on the website. On success the Google account becomes a verified owner. */
+export async function verifyWebsite(token: string, origin: string) {
+  return gjson<{ id?: string }>(token, `${SITE_VERIFICATION}/webResource?verificationMethod=META`, {
+    method: "POST", body: JSON.stringify({ site: { type: "SITE", identifier: `${origin}/` } }),
+  });
+}
+
+/** Add a (verified) website to the user's Search Console. Google answers 204 with no body. */
+export async function addProperty(token: string, siteUrl: string) {
+  return gjson<Record<string, never>>(token, `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(siteUrl)}`, { method: "PUT" });
 }
 
 /** Tell Google where the sitemap is. Needs the wider permission. Google answers 204 with no body. */

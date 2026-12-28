@@ -19,3 +19,31 @@ describe("shapeSitemaps", () => {
     expect(shapeSitemaps([{}])).toEqual([]);
   });
 });
+
+import { hasSetupScope, pageHasVerification, verificationContent } from "./scope";
+
+describe("hasSetupScope", () => {
+  it("needs both the verification and the sitemap permission", () => {
+    const v = "https://www.googleapis.com/auth/siteverification.verify_only";
+    const w = "https://www.googleapis.com/auth/webmasters";
+    expect(hasSetupScope(`${v} ${w}`)).toBe(true);
+    expect(hasSetupScope(v)).toBe(false);
+    expect(hasSetupScope(w)).toBe(false);
+  });
+});
+
+describe("verification tag", () => {
+  const tag = '<meta name="google-site-verification" content="abc_123-XYZ" />';
+  it("reads the code out of Google's tag", () => {
+    expect(verificationContent(tag)).toBe("abc_123-XYZ");
+    expect(verificationContent("<meta name='google-site-verification' content='q'>")).toBe("q");
+    expect(verificationContent('<meta content="z" name="google-site-verification">')).toBe("z");
+    expect(verificationContent("<meta name=\"viewport\" content=\"x\">")).toBeNull();
+  });
+  it("finds it in a page, but only with the right code", () => {
+    const html = `<html><head><title>x</title>${tag}</head><body>hi</body></html>`;
+    expect(pageHasVerification(html, "abc_123-XYZ")).toBe(true);
+    expect(pageHasVerification(html, "other")).toBe(false);
+    expect(pageHasVerification("<html><head></head></html>", "abc_123-XYZ")).toBe(false);
+  });
+});

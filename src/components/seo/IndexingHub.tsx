@@ -15,7 +15,7 @@ type SitemapRow = { path: string; lastSubmitted: string | null; lastDownloaded: 
 type Google =
   | { state: "ok"; property: string; email: string; canSubmit: boolean; sitemaps: SitemapRow[]; sitemapsError: string | null }
   | { state: "not_connected" }
-  | { state: "no_property"; properties: string[] }
+  | { state: "no_property"; properties: string[]; canSetup: boolean; email: string | null }
   | { state: "reconnect"; message: string };
 type Detail = {
   site: Site;
@@ -36,6 +36,8 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return j as T;
 }
 
+type SetupReply = { state: string; tag?: string; message?: string; property?: string; sitemap?: string | null };
+
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "never");
 const daysSince = (iso: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)) : null);
 
@@ -48,6 +50,8 @@ export function IndexingHub() {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [checked, setChecked] = useState<Record<string, Inspect>>({});
+  const [tag, setTag] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -73,7 +77,17 @@ export function IndexingHub() {
     catch (e) { setD(null); setMsg({ kind: "error", text: e instanceof Error ? e.message : "Could not load." }); }
     finally { setLoading(false); }
   }, [host]);
-  useEffect(() => { setChecked({}); void load(); }, [load]);
+  useEffect(() => { setChecked({}); setTag(null); void load(); }, [load]);
+
+  // When a website is not in Search Console yet and the user allowed automatic setup, fetch the one tag Google needs.
+  const needsTag = d?.google.state === "no_property" && d.google.canSetup && !tag;
+  useEffect(() => {
+    if (!needsTag || !host) return;
+    (async () => {
+      try { const r = await api<SetupReply>("/api/seo/indexing/setup", { method: "POST", body: JSON.stringify({ host, step: "tag" }) }); if (r.tag) setTag(r.tag); else if (r.message) setMsg({ kind: "error", text: r.message }); }
+      catch (e) { setMsg({ kind: "error", text: e instanceof Error ? e.message : "Could not get the tag." }); }
+    })();
+  }, [needsTag, host]);
 
   async function run(key: string, fn: () => Promise<string | void>) {
     setBusy(key); setMsg(null);
@@ -82,11 +96,20 @@ export function IndexingHub() {
     finally { setBusy(null); }
   }
 
-  const connect = (write: boolean, email?: string) => run(write ? "upgrade" : "connect", async () => {
-    const r = await api<{ available: boolean; authorizeUrl?: string; message?: string }>("/api/seo/gsc/connect", { method: "POST", body: JSON.stringify({ write, back: "indexing", email }) });
+  const connect = (level: "read" | "write" | "setup", email?: string | null) => run(level === "read" ? "connect" : level, async () => {
+    const r = await api<{ available: boolean; authorizeUrl?: string; message?: string }>("/api/seo/gsc/connect", { method: "POST", body: JSON.stringify({ write: level === "write", setup: level === "setup", back: "indexing", email: email ?? undefined }) });
     if (!r.available || !r.authorizeUrl) throw new Error(r.message ?? "Not available.");
     window.location.href = r.authorizeUrl;
   });
+
+  const verifyNow = () => run("verify", async () => {
+    const r = await api<SetupReply>("/api/seo/indexing/setup", { method: "POST", body: JSON.stringify({ host, step: "verify" }) });
+    if (r.state !== "ok") throw new Error(r.message ?? "Please try again in a minute.");
+    setTag(null); await load();
+    return r.sitemap ? "Done. Your website is now in Google Search Console and its sitemap has been sent." : "Done. Your website is now in Google Search Console.";
+  });
+
+  const copyTag = async () => { if (!tag) return; try { await navigator.clipboard.writeText(tag); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the tag is shown in full, so it can be copied by hand */ } };
 
   const submitSitemap = (url?: string) => run("sitemap", async () => {
     const r = await api<{ state: string; sitemapUrl?: string }>("/api/seo/indexing/sitemap", { method: "POST", body: JSON.stringify({ host, sitemapUrl: url }) });
@@ -154,25 +177,57 @@ export function IndexingHub() {
             {g?.state === "not_connected" && (
               <>
                 <p className="text-sm text-muted-foreground">Connect the Google account you use for Search Console. We can then send your sitemap to Google and tell you which pages Google has indexed. We only see websites you own in Search Console, and your login is stored encrypted.</p>
-                <Button size="sm" disabled={busy === "connect" || !configured} onClick={() => connect(false)}>{busy === "connect" ? <Spinner size="sm" /> : "Connect Google Search Console"}</Button>
+                <Button size="sm" disabled={busy === "connect" || !configured} onClick={() => connect("read")}>{busy === "connect" ? <Spinner size="sm" /> : "Connect Google Search Console"}</Button>
                 {!configured && <Alert variant="warning">Search Console isn’t set up on this server yet.</Alert>}
               </>
             )}
             {g?.state === "reconnect" && (
               <>
                 <Alert variant="warning" title="Reconnect Google">{g.message}</Alert>
-                <Button size="sm" disabled={busy === "connect"} onClick={() => connect(false)}>Reconnect</Button>
+                <Button size="sm" disabled={busy === "connect"} onClick={() => connect("read")}>Reconnect</Button>
               </>
             )}
             {g?.state === "no_property" && (
               <>
-                <p className="text-sm text-muted-foreground">Your connected Google account does not have <strong>{d.site.host}</strong> as a verified website yet. Google only shares data for sites its owner has verified. It takes about 5 minutes:</p>
-                <ol className="list-decimal space-y-1.5 pl-5 text-sm">
-                  <li>Open <a className="font-semibold text-brand-600 underline" href="https://search.google.com/search-console" target="_blank" rel="noreferrer">Google Search Console</a> and click <strong>Add property</strong>.</li>
-                  <li>Enter <code>{`https://${d.site.host}/`}</code> (or choose a <strong>Domain</strong> property) and verify ownership; Google walks you through it.</li>
-                  <li>Come back and click <strong>Refresh</strong>.</li>
-                </ol>
-                <Button size="sm" variant="outline" disabled={busy === "connect"} onClick={() => connect(false)}>Use a different Google account</Button>
+                <p className="text-sm text-muted-foreground"><strong>{d.site.host}</strong> is not in your Google Search Console yet. Google only shares data for websites its owner has verified. We can do the set-up for you; the only thing you do yourself is paste one line into your website.</p>
+                {!g.canSetup ? (
+                  <>
+                    <Button size="sm" disabled={busy === "setup" || !configured} onClick={() => connect("setup", g.email)}>{busy === "setup" ? <Spinner size="sm" /> : "Set up Google for me"}</Button>
+                    <p className="text-xs text-muted-foreground">Google will ask you to allow two things: proving that you own this website, and adding it to your Search Console. We use them only for that.</p>
+                  </>
+                ) : !tag ? (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner size="sm" /> Getting your code from Google…</div>
+                ) : (
+                  <div className="space-y-3 text-sm">
+                    <div>
+                      <p className="font-semibold">Step 1 · Copy this line</p>
+                      <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-border bg-muted/40 p-3 text-xs">{tag}</pre>
+                      <Button size="sm" variant="outline" className="mt-2" onClick={copyTag}>{copied ? "Copied" : "Copy"}</Button>
+                    </div>
+                    <div>
+                      <p className="font-semibold">Step 2 · Paste it into your website</p>
+                      <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
+                        <li><strong>Rank Math:</strong> WordPress → Rank Math SEO → General Settings → Webmaster Tools → <em>Google Search Console</em>. Paste the line and save.{d.indexnow.rankMath ? " (We see Rank Math on your site.)" : ""}</li>
+                        <li><strong>Yoast SEO:</strong> Yoast SEO → Settings → Site connections → <em>Google verification code</em>. Paste only the code: <code>{/content=["']([^"']+)["']/.exec(tag)?.[1] ?? ""}</code></li>
+                        <li><strong>Anything else:</strong> a header plugin such as WPCode (&ldquo;Insert Headers and Footers&rdquo;) → Header → paste the line.</li>
+                      </ul>
+                    </div>
+                    <div>
+                      <p className="font-semibold">Step 3 · Tell us it is there</p>
+                      <Button size="sm" className="mt-1" disabled={busy === "verify"} onClick={verifyNow}>{busy === "verify" ? <><Spinner size="sm" /> Checking with Google…</> : "I pasted it, verify now"}</Button>
+                      <p className="mt-1 text-xs text-muted-foreground">We check your home page, Google confirms you own the site, then we add it to your Search Console and send your sitemap. Using a caching plugin? Clear its cache first.</p>
+                    </div>
+                  </div>
+                )}
+                <details className="text-sm">
+                  <summary className="cursor-pointer text-xs text-muted-foreground">Prefer to do it yourself in Search Console?</summary>
+                  <ol className="mt-2 list-decimal space-y-1.5 pl-5">
+                    <li>Open <a className="font-semibold text-brand-600 underline" href="https://search.google.com/search-console" target="_blank" rel="noreferrer">Google Search Console</a> and click <strong>Add property</strong>.</li>
+                    <li>Enter <code>{`https://${d.site.host}/`}</code> (or choose a <strong>Domain</strong> property) and verify ownership; Google walks you through it.</li>
+                    <li>Come back and click <strong>Refresh</strong>.</li>
+                  </ol>
+                </details>
+                <Button size="sm" variant="outline" disabled={busy === "connect"} onClick={() => connect("read")}>Use a different Google account</Button>
               </>
             )}
 
@@ -182,7 +237,7 @@ export function IndexingHub() {
                 {!g.canSubmit && (
                   <Alert variant="info" title="One more permission for sitemap submission">
                     <p>So far we can only <strong>read</strong> from Search Console. To send your sitemap for you, Google asks for one extra permission. We use it only to submit sitemaps, nothing else.</p>
-                    <Button size="sm" className="mt-2" disabled={busy === "upgrade"} onClick={() => connect(true, g.email)}>{busy === "upgrade" ? <Spinner size="sm" /> : "Allow sitemap submission"}</Button>
+                    <Button size="sm" className="mt-2" disabled={busy === "write"} onClick={() => connect("write", g.email)}>{busy === "write" ? <Spinner size="sm" /> : "Allow sitemap submission"}</Button>
                   </Alert>
                 )}
 
