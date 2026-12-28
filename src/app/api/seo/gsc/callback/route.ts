@@ -7,9 +7,12 @@ import { accountEmail, exchangeCode } from "@/lib/gsc/google";
 /** Google sends the user back here. We check the state cookie, exchange the code, and store the login ENCRYPTED. */
 export async function GET(request: Request) {
   const base = process.env.NEXT_PUBLIC_APP_URL || "https://www.creatorsforge.io";
+  const wentFrom = /(?:^|;\s*)gsc_oauth_back=([^;]+)/.exec(request.headers.get("cookie") ?? "")?.[1];
+  const page = wentFrom === "indexing" ? "indexing" : "results";
   const back = (q: string) => {
-    const r = NextResponse.redirect(`${base}/dashboard/seo/results?${q}`);
+    const r = NextResponse.redirect(`${base}/dashboard/seo/${page}?${q}`);
     r.cookies.set("gsc_oauth_state", "", { maxAge: 0, path: "/" });
+    r.cookies.set("gsc_oauth_back", "", { maxAge: 0, path: "/" });
     return r;
   };
 

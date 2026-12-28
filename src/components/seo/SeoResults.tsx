@@ -182,6 +182,7 @@ export function SeoResults() {
           </div>
           <Button size="sm" disabled={busy || !boot.configured} onClick={connect}>{busy ? <Spinner size="sm" /> : connected ? "Add another Google account" : "Connect Google Search Console"}</Button>
         </div>
+        <p className="text-sm">Want to send your sitemap to Google, announce pages to Bing, or follow up on pages that are not indexed yet? Open <a className="font-semibold text-brand-600 underline" href="/dashboard/seo/indexing">Indexing</a>.</p>
         {boot.configured && boot.project && <p className="text-xs text-muted-foreground">Signs in through Google Cloud project {boot.project}.</p>}
         {!boot.configured && <Alert variant="warning">Search Console isn’t set up on this server yet (the Google keys are missing).</Alert>}
         {connected && (

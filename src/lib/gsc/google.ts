@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { encryptSecret, decryptSecret } from "@/lib/security/secrets";
 import { fetchWithTimeout } from "@/lib/http";
 import type { GscProperty, GscRow } from "./overview";
+import { GSC_WRITE_SCOPE, shapeSitemaps, type SitemapStatus } from "./scope";
 
 /**
  * Google Search Console, read-only. Which Google client it signs in with, first one set wins:
@@ -11,6 +12,8 @@ import type { GscProperty, GscRow } from "./overview";
  */
 export const GSC_SCOPE = "openid email https://www.googleapis.com/auth/webmasters.readonly";
 
+const GSC_WRITE_SCOPE_REQUEST = `openid email ${GSC_WRITE_SCOPE}`;
+
 const clientId = () => process.env.GSC_CLIENT_ID || process.env.GOOGLE_BUSINESS_CLIENT_ID || process.env.YOUTUBE_CLIENT_ID || "";
 const clientSecret = () => process.env.GSC_CLIENT_SECRET || process.env.GOOGLE_BUSINESS_CLIENT_SECRET || process.env.YOUTUBE_CLIENT_SECRET || "";
 /** The Google Cloud project number (the digits before the first dash of the client id). Not a secret; shown so the right project can be checked. */
@@ -18,12 +21,14 @@ export const gscProjectNumber = () => clientId().split("-")[0] || null;
 export const gscConfigured = () => !!clientId() && !!clientSecret();
 export const gscRedirectUri = () => `${process.env.NEXT_PUBLIC_APP_URL || "https://www.creatorsforge.io"}/api/seo/gsc/callback`;
 
-export function authorizeUrl(state: string): string {
+/** `write` asks for the wider permission that lets us submit sitemaps for the user. Only on their explicit choice. */
+export function authorizeUrl(state: string, write = false, loginHint?: string): string {
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.searchParams.set("client_id", clientId());
   url.searchParams.set("redirect_uri", gscRedirectUri());
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", GSC_SCOPE);
+  url.searchParams.set("scope", write ? GSC_WRITE_SCOPE_REQUEST : GSC_SCOPE);
+  if (loginHint) url.searchParams.set("login_hint", loginHint);
   url.searchParams.set("access_type", "offline");
   url.searchParams.set("prompt", "consent");
   url.searchParams.set("include_granted_scopes", "false");
@@ -50,7 +55,7 @@ export async function accountEmail(accessToken: string): Promise<string | null> 
 
 export type Connection = {
   id: string; user_id: string; google_email: string; refresh_token: string;
-  access_token: string | null; expires_at: string | null; status: string;
+  access_token: string | null; expires_at: string | null; status: string; scope?: string | null;
 };
 
 /** A fresh access token for a connection, refreshing (and recording it) when needed. */
@@ -96,6 +101,18 @@ async function gjson<T>(token: string, url: string, init?: RequestInit, timeoutM
 
 export async function listProperties(token: string) {
   return gjson<{ siteEntry?: GscProperty[] }>(token, "https://www.googleapis.com/webmasters/v3/sites");
+}
+
+/** Sitemaps Google knows for a property, with when it last read them and any errors. Needs only the read permission. */
+export async function listSitemaps(token: string, property: string) {
+  const r = await gjson<{ sitemap?: Parameters<typeof shapeSitemaps>[0] }>(token, `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(property)}/sitemaps`);
+  if (!r.ok) return r;
+  return { ok: true as const, data: shapeSitemaps(r.data.sitemap) satisfies SitemapStatus[] };
+}
+
+/** Tell Google where the sitemap is. Needs the wider permission. Google answers 204 with no body. */
+export async function submitSitemap(token: string, property: string, sitemapUrl: string) {
+  return gjson<Record<string, never>>(token, `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(property)}/sitemaps/${encodeURIComponent(sitemapUrl)}`, { method: "PUT" });
 }
 
 export type QueryBody = { startDate: string; endDate: string; dimensions?: string[]; rowLimit?: number; dataState?: "all" | "final" };

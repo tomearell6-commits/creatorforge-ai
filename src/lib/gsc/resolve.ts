@@ -2,9 +2,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cacheGet, cacheSet, listProperties, tokenFor, type Connection } from "./google";
 import { pickProperty, type GscProperty } from "./overview";
+import { hasWriteScope } from "./scope";
 
 export type Resolved =
-  | { state: "ok"; property: string; token: string; email: string }
+  | { state: "ok"; property: string; token: string; email: string; canSubmit: boolean }
   | { state: "not_connected" }
   | { state: "no_property"; properties: string[] }
   | { state: "reconnect"; message: string };
@@ -32,7 +33,7 @@ export async function resolveProperty(admin: SupabaseClient, userId: string, hos
     }
     all.push(...props.map((p) => p.siteUrl));
     const match = pickProperty(props, host);
-    if (match) return { state: "ok", property: match, token: t.token, email: c.google_email };
+    if (match) return { state: "ok", property: match, token: t.token, email: c.google_email, canSubmit: hasWriteScope(c.scope) };
   }
   if (all.length === 0 && lastError) return { state: "reconnect", message: lastError };
   return { state: "no_property", properties: all };
