@@ -4,7 +4,7 @@ import { AuthForm } from "@/components/auth/AuthForm";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { Alert } from "@/components/ui/Alert";
 
-export const metadata = { title: "Log in — CreatorsForge AI" };
+export const metadata = { title: "Log in", alternates: { canonical: "/login" } };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ reset?: string }> }) {
   const { reset } = await searchParams;

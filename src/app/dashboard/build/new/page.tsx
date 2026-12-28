@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { BuildProjectWizard } from "@/components/build/BuildProjectWizard";
 
-export const metadata = { title: "New Build Project — CreatorsForge AI" };
+export const metadata = { title: "New Build Project" };
 
 export default function Page() {
   return (

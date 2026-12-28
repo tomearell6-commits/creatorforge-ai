@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const description = post.meta_description || post.excerpt || undefined;
   const url = `${BASE}/blog/${post.slug}`;
   return {
-    title,
+    title: title.length + " · CreatorsForge AI".length > 65 ? { absolute: title } : title,
     description,
     alternates: { canonical: `/blog/${post.slug}` },
     openGraph: {

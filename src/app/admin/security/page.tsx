@@ -1,6 +1,6 @@
 import { Admin2FAEnforcementPanel } from "@/components/admin/Admin2FAEnforcementPanel";
 
-export const metadata = { title: "Security & 2FA — Admin — CreatorsForge AI" };
+export const metadata = { title: "Security & 2FA — Admin" };
 
 export default function AdminSecurityPage() {
   return (

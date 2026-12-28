@@ -1,6 +1,6 @@
 import { BrandKitSelector } from "@/components/design/BrandKitSelector";
 
-export const metadata = { title: "Brand Kit — CreatorsForge AI" };
+export const metadata = { title: "Brand Kit" };
 
 export default function Page() {
   return (

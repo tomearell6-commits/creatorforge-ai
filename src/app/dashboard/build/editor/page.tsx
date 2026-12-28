@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { BuildEditor } from "@/components/build/BuildEditor";
 
-export const metadata = { title: "Project Editor — CreatorsForge AI" };
+export const metadata = { title: "Project Editor" };
 
 export default function Page() {
   return (

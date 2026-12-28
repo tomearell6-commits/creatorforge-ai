@@ -5,7 +5,7 @@ import { ChangePasswordForm } from "@/components/dashboard/ChangePasswordForm";
 import { TwoFactorSettingsCard } from "@/components/security/TwoFactorSettingsCard";
 import { NotificationPreferences } from "@/components/dashboard/NotificationPreferences";
 
-export const metadata = { title: "Settings — CreatorsForge AI" };
+export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const supabase = await createClient();

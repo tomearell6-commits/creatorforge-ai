@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { InvoiceList } from "@/components/billing/InvoiceList";
 
-export const metadata = { title: "Invoices — Billing — CreatorsForge AI" };
+export const metadata = { title: "Invoices — Billing" };
 
 export default async function BillingInvoicesPage() {
   const supabase = await createClient();

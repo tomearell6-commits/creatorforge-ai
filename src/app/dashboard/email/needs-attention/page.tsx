@@ -1,6 +1,6 @@
 import { NeedsAttentionTable } from "@/components/email/EmailPanels";
 
-export const metadata = { title: "Needs Attention — CreatorsForge AI" };
+export const metadata = { title: "Needs Attention" };
 
 export default function Page() {
   return (

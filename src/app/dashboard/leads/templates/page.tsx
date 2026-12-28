@@ -2,7 +2,7 @@ import { OutreachTemplateEditor } from "@/components/leads/OutreachTemplateEdito
 import { LeadAccessGate } from "@/components/leads/LeadAccessGate";
 import { LeadStepNav } from "@/components/leads/LeadStepNav";
 
-export const metadata = { title: "Outreach Templates — CreatorsForge AI" };
+export const metadata = { title: "Outreach Templates" };
 
 export default function Page() {
   return (

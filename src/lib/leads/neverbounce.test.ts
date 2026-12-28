@@ -81,29 +81,27 @@ describe("verifySingleEmail — heuristic branch (no provider)", () => {
     expect(r.score).toBe(10);
   });
 
-  it("marks example.com samples as catchall", async () => {
-    const r = await verifySingleEmail("someone@example.com");
-    expect(r.result).toBe("catchall");
-    expect(r.provider).toBe("heuristic");
-  });
-
-  it("marks a normal address as valid", async () => {
-    const r = await verifySingleEmail("jane.doe@acme.com");
-    expect(r.result).toBe("valid");
-    expect(r.provider).toBe("heuristic");
-    expect(r.score).toBe(95);
+  // With no verifier configured we must NEVER call an address "valid": that would let unchecked
+  // addresses be emailed and damage the sender reputation. Everything non-disposable is "unknown".
+  it("never claims an unchecked address is valid", async () => {
+    for (const e of ["someone@example.com", "jane.doe@acme.com"]) {
+      const r = await verifySingleEmail(e);
+      expect(r.result).toBe("unknown");
+      expect(r.provider).toBe("heuristic");
+      expect(r.score).toBe(40);
+    }
   });
 
   it("normalizes case and whitespace", async () => {
     const r = await verifySingleEmail("  Jane@ACME.com  ");
     expect(r.email).toBe("jane@acme.com");
-    expect(r.result).toBe("valid");
+    expect(r.result).toBe("unknown");
   });
 
-  it("applies the role-address penalty in the heuristic path", async () => {
+  it("scores a role address like any other unchecked address (no penalty on non-valid results)", async () => {
     const r = await verifySingleEmail("info@acme.com");
-    expect(r.result).toBe("valid");
-    expect(r.score).toBe(85);
+    expect(r.result).toBe("unknown");
+    expect(r.score).toBe(40);
   });
 });
 
@@ -114,7 +112,7 @@ describe("verifyBulkEmails", () => {
       "bad",
       "temp@yopmail.com",
     ]);
-    expect(out.map((r) => r.result)).toEqual(["valid", "invalid", "disposable"]);
+    expect(out.map((r) => r.result)).toEqual(["unknown", "invalid", "disposable"]);
   });
 
   it("handles an empty batch", async () => {

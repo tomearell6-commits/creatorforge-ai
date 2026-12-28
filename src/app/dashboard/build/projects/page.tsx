@@ -1,6 +1,6 @@
 import { BuildProjectsList } from "@/components/build/BuildPanels";
 
-export const metadata = { title: "My Build Projects — CreatorsForge AI" };
+export const metadata = { title: "My Build Projects" };
 
 export default function Page() {
   return (

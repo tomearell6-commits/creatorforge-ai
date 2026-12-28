@@ -7,7 +7,7 @@ import { buildUsageReport } from "@/lib/billing/usage";
 import { Card, CardDescription, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 
-export const metadata = { title: "Credits — Billing — CreatorsForge AI" };
+export const metadata = { title: "Credits — Billing" };
 
 export default async function BillingCreditsPage() {
   const supabase = await createClient();

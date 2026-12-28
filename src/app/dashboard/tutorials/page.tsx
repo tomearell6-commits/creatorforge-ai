@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { TutorialCenter } from "@/components/tutorials/TutorialCenter";
 
-export const metadata = { title: "Watch Demo & Tutorials — CreatorsForge AI" };
+export const metadata = { title: "Watch Demo & Tutorials" };
 
 export default async function DashboardTutorialsPage() {
   const supabase = await createClient();

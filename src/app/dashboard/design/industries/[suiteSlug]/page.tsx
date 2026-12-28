@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { getSuiteBySlug } from "@/config/industrySuites";
 import { RealEstateSuite } from "@/components/design/industries/RealEstateSuite";
 
-export const metadata = { title: "Industry Suite — CreatorsForge AI" };
+export const metadata = { title: "Industry Suite" };
 
 export default async function SuitePage({ params }: { params: Promise<{ suiteSlug: string }> }) {
   const { suiteSlug } = await params;

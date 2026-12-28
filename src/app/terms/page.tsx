@@ -1,7 +1,8 @@
 import { LegalPage } from "@/components/legal/LegalPage";
 
 export const metadata = {
-  title: "Terms of Service — CreatorsForge AI",
+  alternates: { canonical: "/terms" },
+  title: "Terms of Service",
   description: "The terms that govern your use of CreatorsForge.io.",
 };
 

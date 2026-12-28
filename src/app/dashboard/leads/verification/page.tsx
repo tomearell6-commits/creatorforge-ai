@@ -2,7 +2,7 @@ import { EmailVerificationPanel } from "@/components/leads/EmailVerificationPane
 import { LeadAccessGate } from "@/components/leads/LeadAccessGate";
 import { LeadStepNav } from "@/components/leads/LeadStepNav";
 
-export const metadata = { title: "Email Verification — CreatorsForge AI" };
+export const metadata = { title: "Email Verification" };
 
 export default function Page() {
   return (

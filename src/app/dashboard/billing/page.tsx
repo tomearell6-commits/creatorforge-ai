@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { BillingWarnings } from "@/components/billing/BillingWarnings";
 import { RecommendationsPanel } from "@/components/billing/RecommendationsPanel";
 
-export const metadata = { title: "Billing Overview — CreatorsForge AI" };
+export const metadata = { title: "Billing Overview" };
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (

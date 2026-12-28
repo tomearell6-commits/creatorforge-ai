@@ -1,6 +1,6 @@
 import { DesignStudioDashboard } from "@/components/design/DesignStudioDashboard";
 
-export const metadata = { title: "Design Studio — CreatorsForge AI" };
+export const metadata = { title: "Design Studio" };
 
 export default function Page() {
   return (

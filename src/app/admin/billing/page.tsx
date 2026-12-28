@@ -1,6 +1,6 @@
 import { AdminBillingCenter } from "@/components/admin/AdminBillingCenter";
 
-export const metadata = { title: "Billing & Plans — Admin — CreatorsForge AI" };
+export const metadata = { title: "Billing & Plans — Admin" };
 
 export default function AdminBillingPage() {
   return (

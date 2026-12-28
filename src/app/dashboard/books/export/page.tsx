@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { BookExport } from "@/components/books/BookExport";
-export const metadata = { title: "Export Center — CreatorsForge AI" };
+export const metadata = { title: "Export Center" };
 export default function Page() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">

@@ -2,7 +2,7 @@ import { BrevoCampaigns } from "@/components/leads/BrevoCampaigns";
 import { LeadAccessGate } from "@/components/leads/LeadAccessGate";
 import { LeadStepNav } from "@/components/leads/LeadStepNav";
 
-export const metadata = { title: "Email Campaigns — CreatorsForge AI" };
+export const metadata = { title: "Email Campaigns" };
 
 export default function Page() {
   return (

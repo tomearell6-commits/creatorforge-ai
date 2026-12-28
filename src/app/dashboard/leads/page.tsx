@@ -3,7 +3,7 @@ import { LeadAccessGate } from "@/components/leads/LeadAccessGate";
 import { ComplianceDashboard } from "@/components/leads/ComplianceDashboard";
 import { LeadJourney } from "@/components/leads/LeadJourney";
 
-export const metadata = { title: "Lead Generator — CreatorsForge AI" };
+export const metadata = { title: "Lead Generator" };
 
 export default function Page() {
   return (

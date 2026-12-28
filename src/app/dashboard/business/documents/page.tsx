@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DocumentGenerator } from "@/components/business/DocumentGenerator";
 
-export const metadata = { title: "Documents — Business — CreatorsForge AI" };
+export const metadata = { title: "Documents — Business" };
 
 export default async function BusinessDocumentsPage() {
   const supabase = await createClient();

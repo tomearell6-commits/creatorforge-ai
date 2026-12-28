@@ -1,6 +1,6 @@
 import { DraftReplyEditor } from "@/components/email/EmailPanels";
 
-export const metadata = { title: "Draft Replies — CreatorsForge AI" };
+export const metadata = { title: "Draft Replies" };
 
 export default function Page() {
   return (

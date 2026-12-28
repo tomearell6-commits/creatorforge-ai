@@ -1,6 +1,6 @@
 import { BillingNav } from "@/components/billing/BillingNav";
 
-export const metadata = { title: "Subscription & Billing — CreatorsForge AI" };
+export const metadata = { title: "Subscription & Billing" };
 
 export default function BillingLayout({ children }: { children: React.ReactNode }) {
   return (

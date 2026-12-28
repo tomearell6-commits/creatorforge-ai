@@ -10,7 +10,7 @@ const TITLE = `Affiliate Program — Earn ${PCT}% Commission | CreatorsForge.io`
 const DESCRIPTION = `Join the CreatorsForge.io affiliate program and earn ${PCT}% commission for every customer you refer. Free to join, real-time tracking, no cap on earnings.`;
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: { absolute: TITLE },
   description: DESCRIPTION,
   alternates: { canonical: "/affiliate" },
   openGraph: { title: TITLE, description: DESCRIPTION, url: "https://www.creatorsforge.io/affiliate", siteName: "CreatorsForge.io", type: "website" },

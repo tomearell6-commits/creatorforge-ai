@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ScriptGenerator } from "@/components/dashboard/ScriptGenerator";
 import { Button } from "@/components/ui/Button";
 
-export const metadata = { title: "Script Generator — CreatorsForge AI" };
+export const metadata = { title: "Script Generator" };
 
 export default async function GeneratePage({
   searchParams,

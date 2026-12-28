@@ -1,6 +1,6 @@
 import { WeeklyReport } from "@/components/dashboard/WeeklyReport";
 
-export const metadata = { title: "Weekly Report — CreatorsForge AI" };
+export const metadata = { title: "Weekly Report" };
 
 export default function WeeklyReportPage() {
   return (

@@ -1,6 +1,6 @@
 import { IndustrySuitesGrid } from "@/components/design/industries/IndustrySuitesGrid";
 
-export const metadata = { title: "Industry Suites — CreatorsForge AI" };
+export const metadata = { title: "Industry Suites" };
 
 export default function Page() {
   return (

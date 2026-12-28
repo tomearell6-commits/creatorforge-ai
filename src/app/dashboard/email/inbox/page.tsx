@@ -1,6 +1,6 @@
 import { EmailDashboard } from "@/components/email/EmailDashboard";
 
-export const metadata = { title: "Inbox Summary — CreatorsForge AI" };
+export const metadata = { title: "Inbox Summary" };
 
 export default function Page() {
   return (

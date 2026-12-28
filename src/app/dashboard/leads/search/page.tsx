@@ -2,7 +2,7 @@ import { LeadCampaignForm } from "@/components/leads/LeadCampaignForm";
 import { LeadAccessGate } from "@/components/leads/LeadAccessGate";
 import { LeadStepNav } from "@/components/leads/LeadStepNav";
 
-export const metadata = { title: "New Lead Search — CreatorsForge AI" };
+export const metadata = { title: "New Lead Search" };
 
 export default function Page() {
   return (

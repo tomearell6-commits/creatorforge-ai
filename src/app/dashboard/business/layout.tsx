@@ -1,6 +1,6 @@
 import { BusinessNav } from "@/components/business/BusinessNav";
 
-export const metadata = { title: "AI Business Operations Manager — CreatorsForge AI" };
+export const metadata = { title: "AI Business Operations Manager" };
 
 export default function BusinessLayout({ children }: { children: React.ReactNode }) {
   return (

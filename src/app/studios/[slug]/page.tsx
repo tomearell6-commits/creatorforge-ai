@@ -26,10 +26,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const studio = STUDIOS.find((s) => s.id === slug);
   if (!studio) return { title: "Studio not found — CreatorsForge.io" };
-  const title = `${studio.title} — ${studio.tagline} | CreatorsForge.io`;
+  const title = `${studio.title} — ${studio.tagline.replace(/\.$/, "")} | CreatorsForge.io`;
   const description = PUBLIC_INTRO[studio.id] || studio.purpose;
   return {
-    title,
+    title: { absolute: title },
     description,
     alternates: { canonical: `/studios/${studio.id}` },
     openGraph: { title, description, url: `${BASE}/studios/${studio.id}`, siteName: "CreatorsForge.io", type: "website" },

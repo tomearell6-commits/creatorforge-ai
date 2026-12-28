@@ -4,7 +4,7 @@ import { TutorialLibrary } from "@/components/marketing/TutorialLibrary";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = {
-  title: "Tutorials — CreatorsForge AI",
+  title: "Tutorials",
   description: "Step-by-step video tutorials showing how to use CreatorsForge end to end.",
 };
 

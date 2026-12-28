@@ -1,7 +1,7 @@
 import { BuildStudioDashboard } from "@/components/build/BuildPanels";
 import { BuildJourney } from "@/components/build/BuildJourney";
 
-export const metadata = { title: "Build Studio — CreatorsForge AI" };
+export const metadata = { title: "Build Studio" };
 
 export default function Page() {
   return (

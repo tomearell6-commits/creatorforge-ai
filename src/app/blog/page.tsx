@@ -12,7 +12,7 @@ const DESCRIPTION =
   "Guides, playbooks, and insights on AI content creation, SEO, marketing automation, and growing a business with CreatorsForge.io.";
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: { absolute: TITLE },
   description: DESCRIPTION,
   alternates: { canonical: "/blog" },
   openGraph: { title: TITLE, description: DESCRIPTION, url: "https://www.creatorsforge.io/blog", siteName: "CreatorsForge.io", type: "website" },

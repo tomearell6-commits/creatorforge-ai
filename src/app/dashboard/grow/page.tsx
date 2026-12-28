@@ -1,6 +1,6 @@
 import { AreaHub } from "@/components/dashboard/AreaHub";
 
-export const metadata = { title: "Grow — CreatorsForge AI" };
+export const metadata = { title: "Grow" };
 
 export default function GrowPage() {
   return (

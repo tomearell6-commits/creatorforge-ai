@@ -1,6 +1,6 @@
 import { BuildTemplateGallery } from "@/components/build/BuildPanels";
 
-export const metadata = { title: "Build Templates — CreatorsForge AI" };
+export const metadata = { title: "Build Templates" };
 
 export default function Page() {
   return (

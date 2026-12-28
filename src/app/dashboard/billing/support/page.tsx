@@ -3,7 +3,7 @@ import { LifeBuoy, FileText, RefreshCcw, Mail } from "lucide-react";
 import { Card, CardTitle, CardDescription } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 
-export const metadata = { title: "Billing Support — CreatorsForge AI" };
+export const metadata = { title: "Billing Support" };
 
 const FAQ = [
   {

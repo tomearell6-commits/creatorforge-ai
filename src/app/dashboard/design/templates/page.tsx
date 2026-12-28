@@ -1,6 +1,6 @@
 import { DesignTemplateGallery } from "@/components/design/DesignTemplateGallery";
 
-export const metadata = { title: "Design Templates — CreatorsForge AI" };
+export const metadata = { title: "Design Templates" };
 
 export default function Page() {
   return (

@@ -1,6 +1,6 @@
 import { DesignAssetLibrary } from "@/components/design/DesignAssetLibrary";
 
-export const metadata = { title: "Design Assets — CreatorsForge AI" };
+export const metadata = { title: "Design Assets" };
 
 export default function Page() {
   return (

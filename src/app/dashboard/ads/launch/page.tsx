@@ -1,6 +1,6 @@
 import { AdLaunchPanel } from "@/components/ads/AdLaunchPanel";
 
-export const metadata = { title: "Launch & Export — CreatorsForge AI" };
+export const metadata = { title: "Launch & Export" };
 
 export default function Page() {
   return (

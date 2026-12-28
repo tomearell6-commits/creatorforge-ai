@@ -13,7 +13,7 @@ import { ContinueWorkflows } from "@/components/workflow/ContinueWorkflows";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Badge } from "@/components/ui/Badge";
 
-export const metadata = { title: "Dashboard — CreatorsForge AI" };
+export const metadata = { title: "Dashboard" };
 
 export default async function DashboardHome() {
   const supabase = await createClient();

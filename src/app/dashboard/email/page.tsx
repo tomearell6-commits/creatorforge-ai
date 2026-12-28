@@ -1,6 +1,6 @@
 import { EmailDashboard } from "@/components/email/EmailDashboard";
 
-export const metadata = { title: "AI Email Assistant — CreatorsForge AI" };
+export const metadata = { title: "AI Email Assistant" };
 
 export default function Page() {
   return (

@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 
-export const metadata = { title: "Billing History — CreatorsForge AI" };
+export const metadata = { title: "Billing History" };
 
 const EVENT_LABEL: Record<string, { label: string; variant: "success" | "warning" | "danger" | "info" | "default" | "brand" }> = {
   upgrade: { label: "Upgrade", variant: "success" },

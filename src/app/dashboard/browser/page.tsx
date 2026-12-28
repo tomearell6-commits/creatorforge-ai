@@ -1,7 +1,7 @@
 import { BrowserStudio } from "@/components/browser/BrowserStudio";
 
 export const metadata = {
-  title: "Browser Studio — CreatorsForge AI",
+  title: "Browser Studio",
   description: "Inspect, preview, and optimize any web page — SEO, accessibility, snippet & Open Graph preview, and an AI Website Assistant.",
 };
 

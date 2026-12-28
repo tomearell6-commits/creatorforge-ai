@@ -12,7 +12,7 @@ describe("isProviderBillingError", () => {
     expect(isProviderBillingError(Object.assign(new Error("x"), { status: 402 }))).toBe(true);
   });
   it("does not treat ordinary failures as billing problems", () => {
-    for (const m of ["the model returned no article body", "Expected ',' or ']'", "529 overloaded_error", "fetch failed", "401 invalid x-api-key"]) {
+    for (const m of ["the model returned no article body", "the AI's reply did not contain the article text", "the article was too long to fit in one reply (the writer will be asked for a shorter one next time)", "Expected ',' or ']'", "529 overloaded_error", "fetch failed", "401 invalid x-api-key"]) {
       expect(isProviderBillingError(new Error(m)), m).toBe(false);
     }
     expect(isProviderBillingError(undefined)).toBe(false);

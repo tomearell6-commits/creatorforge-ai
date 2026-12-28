@@ -1,6 +1,6 @@
 import { EmailNotificationSettings } from "@/components/email/EmailPanels";
 
-export const metadata = { title: "Email Settings — CreatorsForge AI" };
+export const metadata = { title: "Email Settings" };
 
 export default function Page() {
   return (

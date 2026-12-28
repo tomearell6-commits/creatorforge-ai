@@ -1,6 +1,6 @@
 import { EmailAutomationRuleBuilder } from "@/components/email/EmailPanels";
 
-export const metadata = { title: "Automation Rules — CreatorsForge AI" };
+export const metadata = { title: "Automation Rules" };
 
 export default function Page() {
   return (

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { PLANS } from "@/lib/constants";
 import { PlanComparison } from "@/components/marketing/PlanComparison";
 
-export const metadata = { title: "Pricing — CreatorsForge AI" };
+export const metadata = { title: "Pricing", alternates: { canonical: "/pricing" } };
 
 export default function PricingPage() {
   return (

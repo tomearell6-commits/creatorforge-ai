@@ -1,7 +1,8 @@
 import { LegalPage } from "@/components/legal/LegalPage";
 
 export const metadata = {
-  title: "Refund & Credits Policy — CreatorsForge AI",
+  alternates: { canonical: "/refund-policy" },
+  title: "Refund & Credits Policy",
   description: "How refunds, credits, and cancellations work on CreatorsForge.io.",
 };
 

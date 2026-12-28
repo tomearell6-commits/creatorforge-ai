@@ -4,7 +4,7 @@ import { getArea } from "@/config/dashboardNavigation";
 import { Card, CardDescription } from "@/components/ui/Card";
 import { ConnectedAccountsCenter } from "@/components/integrations/ConnectedAccountsCenter";
 
-export const metadata = { title: "Connected Accounts — CreatorsForge AI" };
+export const metadata = { title: "Connected Accounts" };
 
 /** Manage → Integrations: the unified Connected Accounts Center + detailed managers. */
 export default function IntegrationsPage() {

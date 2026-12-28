@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { CreateStudioFlow } from "@/components/studio/CreateStudioFlow";
 
-export const metadata = { title: "Create Studio — CreatorsForge AI" };
+export const metadata = { title: "Create Studio" };
 // Per-user, per-project data — never statically prerender. Keeps this heavy
 // route out of the build-time static-generation phase.
 export const dynamic = "force-dynamic";

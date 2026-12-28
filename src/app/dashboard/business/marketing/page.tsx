@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Megaphone, Rocket, CalendarDays, Mail, Image as ImageIcon, Video, FileText, Share2 } from "lucide-react";
 import { Card, CardTitle, CardDescription } from "@/components/ui/Card";
 
-export const metadata = { title: "B2B Marketing Center — Business — CreatorsForge AI" };
+export const metadata = { title: "B2B Marketing Center — Business" };
 
 const TOOLS = [
   { label: "Ad Campaigns", href: "/dashboard/ads/create", icon: Megaphone, desc: "Product launches, brand awareness, lead-gen and retention campaigns across every platform." },

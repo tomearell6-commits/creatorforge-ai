@@ -1,6 +1,6 @@
 import { AdminBuildSites } from "@/components/admin/AdminBuildSites";
 
-export const metadata = { title: "Hosted Sites — Admin — CreatorsForge AI" };
+export const metadata = { title: "Hosted Sites — Admin" };
 
 export default function Page() {
   return (

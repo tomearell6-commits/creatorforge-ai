@@ -1,6 +1,6 @@
 import { WpFixer } from "@/components/seo/WpFixer";
 
-export const metadata = { title: "WordPress SEO Fixer — CreatorsForge AI" };
+export const metadata = { title: "WordPress SEO Fixer" };
 
 export default function WpFixerPage() {
   return (

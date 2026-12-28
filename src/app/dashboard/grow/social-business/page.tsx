@@ -1,6 +1,6 @@
 import { SocialBusinessDashboard } from "@/components/social-business/SocialBusinessDashboard";
 
-export const metadata = { title: "Social Business Studio — CreatorsForge AI" };
+export const metadata = { title: "Social Business Studio" };
 
 export default function SocialBusinessOverviewPage() {
   return (

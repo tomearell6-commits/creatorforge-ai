@@ -1,6 +1,6 @@
 import { LocalBusinessDashboard } from "@/components/local-business/LocalBusinessDashboard";
 
-export const metadata = { title: "Local Business Studio — CreatorsForge AI" };
+export const metadata = { title: "Local Business Studio" };
 
 export default function LocalBusinessOverviewPage() {
   return (

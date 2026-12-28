@@ -2,7 +2,7 @@ import { LeadLists } from "@/components/leads/LeadLists";
 import { LeadAccessGate } from "@/components/leads/LeadAccessGate";
 import { LeadStepNav } from "@/components/leads/LeadStepNav";
 
-export const metadata = { title: "Lead Lists — CreatorsForge AI" };
+export const metadata = { title: "Lead Lists" };
 
 export default function Page() {
   return (

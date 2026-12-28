@@ -1,6 +1,6 @@
 import { EmailSummaryReport } from "@/components/email/EmailPanels";
 
-export const metadata = { title: "Email Reports — CreatorsForge AI" };
+export const metadata = { title: "Email Reports" };
 
 export default function Page() {
   return (

@@ -5,7 +5,7 @@ import { buildHealthReport } from "@/lib/business/health";
 import { Card, CardTitle, CardDescription } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 
-export const metadata = { title: "Business Health Score — CreatorsForge AI" };
+export const metadata = { title: "Business Health Score" };
 
 export default async function BusinessHealthPage() {
   const supabase = await createClient();

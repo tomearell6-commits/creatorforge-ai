@@ -372,7 +372,10 @@ export async function generateSeoPackage(
         }
       }
       if (typeof raw.articleContent !== "string" || !raw.articleContent.trim()) {
-        lastErr = "the model returned no article body";
+        // Plain words, because the owner sees this in the activity list; the stop reason tells us which it was.
+        lastErr = msg.stop_reason === "max_tokens"
+          ? "the article was too long to fit in one reply (the writer will be asked for a shorter one next time)"
+          : "the AI's reply did not contain the article text";
         // Why it happened (cut off at the limit? refused? wrapped under another name?) goes to the logs, not to the customer.
         log.warn("jobs", "SEO article had no body", {
           stopReason: msg.stop_reason, outputTokens: msg.usage?.output_tokens, maxTokens: MAX_OUTPUT_TOKENS,

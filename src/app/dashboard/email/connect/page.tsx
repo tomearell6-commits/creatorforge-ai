@@ -1,6 +1,6 @@
 import { EmailConnect } from "@/components/email/EmailConnect";
 
-export const metadata = { title: "Connect Email — CreatorsForge AI" };
+export const metadata = { title: "Connect Email" };
 
 export default function Page() {
   return (

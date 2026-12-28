@@ -1,6 +1,6 @@
 import { LiveFootagePromptBuilder } from "@/components/design/LiveFootagePromptBuilder";
 
-export const metadata = { title: "Live AI Footage — CreatorsForge AI" };
+export const metadata = { title: "Live AI Footage" };
 
 export default function Page() {
   return (

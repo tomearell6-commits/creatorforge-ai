@@ -1,6 +1,6 @@
 import { ExportPanel } from "@/components/design/ExportPanel";
 
-export const metadata = { title: "Design Exports — CreatorsForge AI" };
+export const metadata = { title: "Design Exports" };
 
 export default function Page() {
   return (

@@ -4,7 +4,7 @@ import { isPlatformAdmin } from "@/lib/admin";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { userHas2faEnabled, isAdmin2faEnforced } from "@/lib/security/twofactor";
 
-export const metadata = { title: "Admin Portal — CreatorsForge AI" };
+export const metadata = { title: "Admin Portal" };
 
 /**
  * Admins without 2FA see a standing warning (and a hard notice once enforcement is

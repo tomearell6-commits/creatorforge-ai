@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { DesignProjectWizard } from "@/components/design/DesignProjectWizard";
 
-export const metadata = { title: "New Design — CreatorsForge AI" };
+export const metadata = { title: "New Design" };
 
 export default function Page() {
   return (

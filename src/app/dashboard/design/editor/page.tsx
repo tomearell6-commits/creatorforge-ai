@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { DesignEditorLoader } from "./DesignEditorLoader";
 
-export const metadata = { title: "Design Editor — CreatorsForge AI" };
+export const metadata = { title: "Design Editor" };
 
 export default function Page() {
   return (

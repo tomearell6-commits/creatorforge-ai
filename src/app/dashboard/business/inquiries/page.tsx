@@ -1,6 +1,6 @@
 import { InquiryCenter } from "@/components/business/InquiryCenter";
 
-export const metadata = { title: "Inquiry Center — Business — CreatorsForge AI" };
+export const metadata = { title: "Inquiry Center — Business" };
 
 export default function BusinessInquiriesPage() {
   return <InquiryCenter />;

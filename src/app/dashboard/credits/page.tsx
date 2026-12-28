@@ -3,7 +3,7 @@ import { CreditCard } from "lucide-react";
 import { WalletClient } from "@/components/dashboard/WalletClient";
 import { Button } from "@/components/ui/Button";
 
-export const metadata = { title: "Credit Wallet — CreatorsForge AI" };
+export const metadata = { title: "Credit Wallet" };
 
 export default function CreditsPage() {
   return (

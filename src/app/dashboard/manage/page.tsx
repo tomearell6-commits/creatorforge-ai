@@ -1,6 +1,6 @@
 import { AreaHub } from "@/components/dashboard/AreaHub";
 
-export const metadata = { title: "Manage — CreatorsForge AI" };
+export const metadata = { title: "Manage" };
 
 export default function ManagePage() {
   return (

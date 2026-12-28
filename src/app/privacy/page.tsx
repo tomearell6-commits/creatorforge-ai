@@ -1,7 +1,8 @@
 import { LegalPage } from "@/components/legal/LegalPage";
 
 export const metadata = {
-  title: "Privacy Policy — CreatorsForge AI",
+  alternates: { canonical: "/privacy" },
+  title: "Privacy Policy",
   description: "How CreatorsForge.io collects, uses, and protects your data.",
 };
 

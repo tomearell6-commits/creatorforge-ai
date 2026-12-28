@@ -1,7 +1,7 @@
 import { CreateHub } from "@/components/dashboard/CreateHub";
 import { AreaHub } from "@/components/dashboard/AreaHub";
 
-export const metadata = { title: "Create — CreatorsForge AI" };
+export const metadata = { title: "Create" };
 
 /**
  * The Create area. When arriving with ?group= (links across the platform use
