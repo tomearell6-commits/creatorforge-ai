@@ -12,6 +12,8 @@
  *    automation can never publish "(placeholder answer)" content.
  */
 import Anthropic from "@anthropic-ai/sdk";
+import { log } from "@/lib/logger";
+import { extractArticleBody } from "./article-body";
 import { findRiskyHealthClaims, isHealthTopic, withMedicalDisclaimer } from "./health";
 import { addHeadingAnchorsAndToc, analyzeStructure } from "./structure";
 
@@ -78,6 +80,7 @@ export type SeoPackage = {
 const MODEL = process.env.AI_MODEL || "claude-opus-4-8";
 export const DEFAULT_MIN_WORDS = 1500;
 const MAX_MIN_WORDS = 4000;
+const MAX_OUTPUT_TOKENS = 12000;
 
 export class SeoGenerationError extends Error {}
 
@@ -312,7 +315,7 @@ export async function generateSeoPackage(
     try {
       const stream = client.messages.stream({
         model,
-        max_tokens: 12000,
+        max_tokens: MAX_OUTPUT_TOKENS,
         system: system + "\n\nDeliver the finished JSON object by calling the submit_article tool with it as the input. Do not write the article as plain text.",
         tools: [{ name: "submit_article", description: "Submit the finished article package exactly as described in the instructions.", input_schema: { type: "object", additionalProperties: true } }],
         // "auto": forcing a specific tool is rejected by this model; the instruction above makes it call the tool.
@@ -361,8 +364,23 @@ export async function generateSeoPackage(
         raw = JSON.parse(stripFences(text)) as SeoPackage;
       }
       if (typeof raw.articleContent !== "string" || !raw.articleContent.trim()) {
+        // The model may have put the article under another name, in sections, or one level deeper: use it rather than lose it.
+        const found = extractArticleBody(raw);
+        if (found) {
+          log.warn("jobs", "SEO article body was not under articleContent", { fields: Object.keys(raw).slice(0, 30), language: input.language });
+          raw.articleContent = found;
+        }
+      }
+      if (typeof raw.articleContent !== "string" || !raw.articleContent.trim()) {
         lastErr = "the model returned no article body";
-        revision = "Your previous reply had no articleContent. Return the complete JSON including a full articleContent.";
+        // Why it happened (cut off at the limit? refused? wrapped under another name?) goes to the logs, not to the customer.
+        log.warn("jobs", "SEO article had no body", {
+          stopReason: msg.stop_reason, outputTokens: msg.usage?.output_tokens, maxTokens: MAX_OUTPUT_TOKENS,
+          fields: raw && typeof raw === "object" ? Object.keys(raw).slice(0, 30) : typeof raw, language: input.language, minWords, attempt,
+        });
+        revision = msg.stop_reason === "max_tokens"
+          ? "Your previous reply was cut off before the article was finished because it was too long. Return the complete JSON again: keep every other field short (brief outline, 3-5 FAQ items, 2 social captions) and write articleContent in full, close to the minimum length rather than far above it."
+          : "Your previous reply had no articleContent. Return the complete JSON including a full articleContent (an HTML string) under exactly that key.";
         continue;
       }
 
