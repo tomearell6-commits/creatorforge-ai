@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Sparkles, Coins, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Sparkles, Coins, Check, Globe } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { Spinner } from "@/components/ui/Spinner";
@@ -75,6 +76,19 @@ export function BuildProjectWizard() {
           </li>
         ))}
       </ol>
+
+      {step === 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-500/40 bg-brand-50 p-4 dark:bg-brand-950/30">
+          <div className="flex items-start gap-3">
+            <Globe className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" />
+            <div>
+              <p className="text-sm font-semibold">Just want a website for your business?</p>
+              <p className="text-xs text-muted-foreground">Skip this planner. Answer 5 simple questions and your website goes online in about a minute.</p>
+            </div>
+          </div>
+          <Button asChild size="sm"><Link href="/dashboard/build/website">Create my website <ArrowRight className="h-4 w-4" /></Link></Button>
+        </div>
+      )}
 
       <div className="min-h-[280px] rounded-xl border border-border bg-card p-5">
         {step === 0 && (

@@ -1,9 +1,14 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { BuildProjectWizard } from "@/components/build/BuildProjectWizard";
 
 export const metadata = { title: "New Build Project" };
 
-export default function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ builder?: string }> }) {
+  // Old "Website Builder" links used ?builder=website; the one-page flow replaces the planning wizard for websites.
+  const { builder } = await searchParams;
+  if (builder === "website") redirect("/dashboard/build/website");
+
   return (
     <div className="space-y-6">
       <div>
