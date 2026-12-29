@@ -85,8 +85,9 @@ export async function POST(request: Request) {
       try {
         const brand = brandName(pkg, title);
         const img = await generateDesignImage(heroImagePrompt(pkg, { brand, style: project.style }), { width: 1024, height: 768 });
-        const res = await fetchWithTimeout(img.url, {}, 30_000);
-        if (res.ok) {
+        // Without a real image generator the helper returns a random stock photo. Never put that on someone's business site.
+        const res = img.usedAI ? await fetchWithTimeout(img.url, {}, 30_000) : null;
+        if (res?.ok) {
           const imgBytes = Buffer.from(await res.arrayBuffer());
           if (imgBytes.byteLength > 0) {
             const { error: upErr } = await supabase.storage.from(BUCKET)

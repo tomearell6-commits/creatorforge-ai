@@ -108,7 +108,7 @@ export const DASHBOARD_NAV: DashNavArea[] = [
         route: "/dashboard/build", icon: Hammer, order: 3, tour: "plan-first-product",
         description: "Plan websites, apps, stores and funnels — complete briefs.",
         children: [
-          c("build-website", "Website Builder", "/dashboard/build/new?builder=website", Globe, "Plan a complete website", 1),
+          c("build-website", "Website Builder", "/dashboard/build/website", Globe, "Create your website and put it online", 1),
           c("build-app", "App Builder", "/dashboard/build/new?builder=webapp", Hammer, "Plan a web or mobile app", 2),
           c("build-landing", "Landing Pages", "/dashboard/build/new?builder=landing", FileText, "High-converting landing page plans", 3),
           c("build-ecommerce", "Ecommerce Builder", "/dashboard/build/new?builder=ecommerce", Briefcase, "Plan an online store", 4),
@@ -309,7 +309,7 @@ export const QUICK_CREATE_ITEMS = [
   { label: "Create Video", route: "/dashboard/create?group=video", icon: Video, area: "create" as const },
   { label: "Write SEO Article", route: "/dashboard/seo/new", icon: Search, area: "create" as const },
   { label: "Design Graphic", route: "/dashboard/design/new", icon: Palette, area: "create" as const },
-  { label: "Build Website", route: "/dashboard/build/new", icon: Hammer, area: "create" as const },
+  { label: "Build Website", route: "/dashboard/build/website", icon: Hammer, area: "create" as const },
   { label: "Browser Studio", route: "/dashboard/browser", icon: Globe, area: "create" as const },
   { label: "Create Book", route: "/dashboard/books/new", icon: BookOpen, area: "create" as const },
   { label: "Launch Ad Campaign", route: "/dashboard/ads/create", icon: Megaphone, area: "grow" as const },
@@ -322,7 +322,7 @@ export const HOME_QUICK_ACTIONS: Record<NavAreaId, { label: string; route: strin
   create: [
     { label: "Create AI Video", route: "/dashboard/create?group=video", icon: Video },
     { label: "Design Graphic", route: "/dashboard/design/new", icon: Palette },
-    { label: "Build Website", route: "/dashboard/build/new", icon: Hammer },
+    { label: "Build Website", route: "/dashboard/build/website", icon: Hammer },
     { label: "Browser Studio", route: "/dashboard/browser", icon: Globe },
     { label: "Write Book", route: "/dashboard/books/new", icon: BookOpen },
   ],
